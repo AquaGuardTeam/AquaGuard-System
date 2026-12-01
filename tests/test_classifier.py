@@ -1,4 +1,4 @@
-from app.domain.condition_classifier import ConditionClassifier, Condition
+from aquaguard.domain import ConditionClassifier, Condition
 
 
 def test_normal_condition():

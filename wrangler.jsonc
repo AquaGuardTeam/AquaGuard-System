@@ -1,0 +1,43 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "aquaguard",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "upload_source_maps": true,
+  "containers": [
+    {
+      "class_name": "AquaGuardContainer",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "base": {
+          "dockerfile": "./Dockerfile"
+        }
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "AQUAGUARD_CONTAINER",
+        "class_name": "AquaGuardContainer"
+      }
+    ]
+  },
+  "exports": {
+    "AquaGuardContainer": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "AQUAGUARD_DB",
+      "database_name": "aquaguard",
+      "database_id": "REPLACE_WITH_WRANGLER_D1_CREATE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

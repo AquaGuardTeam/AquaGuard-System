@@ -1,53 +1,74 @@
-# AquaGuard Cloudflare Deployment
+# Cloudflare deployment
 
-## Required architecture
+## Architecture
 
-- ESP32 -> HTTPS REST API
-- Flask + MySQL -> Cloudflare Tunnel origin
-- `/kiosk` -> Cloudflare hostname limited to fountain touchscreen
-- `/login`, `/`, `/maintenance`, `/admin/users` -> Cloudflare Access
-- No direct public access to the Flask origin
-
-## Flask deployment
-
-Use a Linux host or Raspberry Pi, MySQL, a production WSGI server, and HTTPS. Bind Gunicorn to `127.0.0.1:5000` only.
+The production request and storage path is:
 
 ```text
-SECRET_KEY=<random 32+ bytes>
-DEVICE_API_TOKEN=<unique ESP32 token>
-KIOSK_API_TOKEN=<reserved kiosk secret>
-SUPER_ADMIN_USERNAME=<provisioned>
-SUPER_ADMIN_PASSWORD=<strong unique password>
-SESSION_COOKIE_SECURE=true
-DATABASE_URL=mysql+pymysql://aquaguard:<password>@127.0.0.1/aquaguard
+Browser / ESP32 → Wrangler Worker → Flask Container → D1 gateway → D1
 ```
 
-Do not expose port 5000 through a router or firewall.
+The Worker routes requests to the Flask Container. Flask uses the `D1_GATEWAY_URL` HTTP client in `src/aquaguard/extensions.py`; the Container's outbound HTTP intercept directs that virtual host to the Worker's `D1Gateway` entrypoint. The gateway uses the `AQUAGUARD_DB` binding. The same persistence API uses SQLite for local Flask development.
 
-## Cloudflare Tunnel
+The Container filesystem is not the application database. Do not mount or configure a local SQLite database for production, and do not point Flask at a D1 binding as if it were a database URL.
 
-Create a Tunnel and public hostnames:
+## Initial setup
 
-- `aquaguard.example.edu/kiosk` -> `http://127.0.0.1:5000/kiosk`
-- `admin.aquaguard.example.edu` -> `http://127.0.0.1:5000`
-- `api.aquaguard.example.edu` -> `http://127.0.0.1:5000`
+1. Install Node.js/npm and Docker, then install the project dependencies:
 
-Restrict the admin hostname and protected API routes with Cloudflare Access. The kiosk hostname should allow only the kiosk network/location and receive no administrative paths.
+   ```powershell
+   npm ci
+   ```
 
-Create a route block that prevents `/admin/*`, `/maintenance`, `/login`, `/api/filters`, `/api/maintenance`, `/api/control/valve`, `/api/control/status`, and `/api/control/dispensing/latest` from being reached through the public kiosk hostname.
+2. Create the D1 database and set its ID:
 
-## ESP32
+   ```powershell
+   npx wrangler d1 create aquaguard
+   ```
 
-Use an HTTPS API URL and a CA certificate. The ESP32 submits `/api/readings` with its bearer token and polls `/api/control/dispensing/latest` with the device token. It must fail safely and close/stop flow on a Critical assessment, network loss, invalid readings, restart, or power-loss behavior established in the hardware test plan.
+   Replace `REPLACE_WITH_WRANGLER_D1_CREATE_ID` in `wrangler.jsonc` with the ID Wrangler returns. Do not commit access tokens or account credentials.
 
-## Kiosk
+3. Apply the migration:
 
-The kiosk browser opens only:
+   ```powershell
+   npx wrangler d1 migrations apply aquaguard --remote
+   ```
 
-`https://aquaguard.example.edu/kiosk`
+4. Configure production secrets:
 
-It may read `/api/kiosk/status` and request Cold or Room Temperature through `/api/control/dispensing`. It must not display filter records, staff identities, valve commands, or account management.
+   ```powershell
+   npx wrangler secret put SECRET_KEY
+   npx wrangler secret put DEVICE_API_TOKEN
+   npx wrangler secret put SUPER_ADMIN_USERNAME
+   npx wrangler secret put SUPER_ADMIN_PASSWORD
+   ```
 
-## Documented scope
+   Supply fresh, strong values through Wrangler's prompt. `SESSION_COOKIE_SECURE=true` is set by the Worker when starting the Container. The D1 binding and gateway URL are configured by the Worker; production must not use `DATABASE_URL`.
 
-AquaGuard uses rule-based TDS/turbidity moving averages and rates of change. It does not use trained machine-learning prediction or provide exact remaining filter life. pH is monitored and displayed only.
+5. Type-check and deploy:
+
+   ```powershell
+   npm run cf:typecheck
+   npm run cf:deploy
+   ```
+
+   Wrangler builds the Container from `Dockerfile`. Container deployments require Workers Paid plan access. Run `npm run cf:dev` for local Worker testing. To provide local Worker secrets, copy `.dev.vars.example` to `.dev.vars`, fill in local values, and keep that file untracked.
+
+## Database and data cutover
+
+`migrations/0001_initial.sql` is used for local SQLite initialization and Wrangler D1 migrations. The old MySQL schema has been removed. No MySQL-to-D1 import utility or production data cutover is included; export, transform, import, and verify any existing records separately before moving production traffic. Retain a verified backup and rollback plan.
+
+## Access and verification
+
+Configure Cloudflare Access for staff-facing routes and verify public kiosk and device API access separately. Cloudflare Access does not replace application user authentication, role checks, or the ESP32 `DEVICE_API_TOKEN`.
+
+Before cutover, validate against a deployed preview:
+
+- D1 schema migration and read/write behavior, including batched reading writes
+- Super-admin bootstrap, login, sessions, and staff role enforcement
+- Authenticated ESP32 reading ingestion and kiosk/dashboard behavior
+- Critical-condition alerts and valve shutoff behavior
+- Container health checks, restart behavior, and error visibility
+- Access policy behavior and rollback to the previous service
+
+Passing local tests and Wrangler type checks does not prove that the Cloudflare account, Container build, secrets, live D1 binding, Access policy, or production hardware integration are correctly configured. Verify these in the target Cloudflare environment before production use.

@@ -21,6 +21,9 @@ instance/
 
 # Secrets and environment
 .env
+.dev.vars
+worker-configuration.d.ts
+.wrangler/
 *.pem
 *.key
 

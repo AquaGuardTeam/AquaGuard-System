@@ -1,13 +1,14 @@
 /* Kiosk layout */
 :root {
-    --k-navy: #173b5c;
-    --k-blue: #287fa9;
+    --k-maroon: #720000;
+    --k-maroon-deep: #4d0000;
+    --k-maroon-soft: #f6eaea;
     --k-ink: #1d2f3e;
     --k-muted: #718394;
     --k-line: #dde6ec;
     --k-green: #268865;
     --k-amber: #ad7927;
-    --k-red: #b84d55
+    --k-red: #a33b43
 }
 
 html,
@@ -20,7 +21,7 @@ body {
 
 body:has(.kiosk-shell) {
     font-family: 'Manrope', Arial, sans-serif;
-    background: #eef4f7
+    background: #f8f2f2
 }
 
 .skip-link {
@@ -34,7 +35,7 @@ body:has(.kiosk-shell) {
     display: grid;
     grid-template-rows: 72px minmax(0, 1fr);
     padding: 0 4vw;
-    background: linear-gradient(145deg, #edf5f8, #fff);
+    background: linear-gradient(145deg, #f7eeee, #fff);
     overflow: hidden
 }
 
@@ -67,7 +68,7 @@ body:has(.kiosk-shell) {
 
 .kiosk-header .brand-lockup strong {
     font-size: 18px;
-    color: var(--k-navy)
+    color: var(--k-maroon)
 }
 
 .kiosk-header .brand-lockup span {
@@ -89,8 +90,8 @@ body:has(.kiosk-shell) {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    padding: 0 0 18px
+    justify-content: flex-start;
+    padding: 14px 0 18px
 }
 
 .kiosk-status {
@@ -189,8 +190,8 @@ body:has(.kiosk-shell) {
     width: 38px;
     height: 38px;
     border-radius: 50%;
-    background: #edf4f7;
-    color: #28769c;
+    background: var(--k-maroon-soft);
+    color: var(--k-maroon);
     display: grid;
     place-items: center
 }
@@ -225,7 +226,7 @@ body:has(.kiosk-shell) {
     border: 1px solid var(--k-line);
     border-radius: 9px;
     background: #fff;
-    color: var(--k-navy);
+    color: var(--k-maroon);
     font-size: 16px;
     font-weight: 800
 }
@@ -237,8 +238,8 @@ body:has(.kiosk-shell) {
 }
 
 .kiosk-modes button.selected {
-    border: 2px solid var(--k-blue);
-    background: #edf5f8
+    border: 2px solid var(--k-maroon);
+    background: var(--k-maroon-soft)
 }
 
 .kiosk-notice {
@@ -286,13 +287,13 @@ body:has(.kiosk-shell) {
     width: 132px;
     height: 132px;
     margin: 12px auto;
-    border: 7px solid #287fa9;
+    border: 7px solid var(--k-maroon);
     border-radius: 50%;
     display: grid;
     place-items: center;
     font-size: 52px;
     font-weight: 800;
-    color: #173b5c
+    color: var(--k-maroon)
 }
 
 .dispense-dialog #dispense-status {
@@ -307,7 +308,7 @@ body:has(.kiosk-shell) {
     height: 52px;
     border: 0;
     border-radius: 8px;
-    background: #173b5c;
+    background: var(--k-maroon-deep);
     color: #fff;
     font-size: 16px;
     font-weight: 800;
@@ -348,10 +349,20 @@ body:has(.kiosk-shell) {
 }
 
 @media(max-width:700px) {
+    html,
+    body {
+        height: auto;
+        min-height: 100%;
+        overflow-x: hidden;
+        overflow-y: auto
+    }
+
     .kiosk-shell {
-        height: 100dvh;
-        grid-template-rows: 56px minmax(0, 1fr);
-        padding: 0 14px
+        height: auto;
+        min-height: 100dvh;
+        grid-template-rows: 56px auto;
+        padding: 0 14px 20px;
+        overflow: visible
     }
 
     .kiosk-header {

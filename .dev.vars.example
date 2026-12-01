@@ -1,0 +1,4 @@
+SECRET_KEY=replace-with-a-random-local-development-secret
+DEVICE_API_TOKEN=replace-with-a-local-device-token
+SUPER_ADMIN_USERNAME=local-super-admin
+SUPER_ADMIN_PASSWORD=replace-with-a-local-password

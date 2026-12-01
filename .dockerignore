@@ -1,0 +1,12 @@
+.git
+.env
+.venv
+venv
+node_modules
+instance
+__pycache__
+*.py[cod]
+.pytest_cache
+tests
+scripts
+firmware

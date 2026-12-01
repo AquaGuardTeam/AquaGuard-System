@@ -123,7 +123,7 @@ style_header_row(scope, 29)
 module_rows = [
     ("ESP32 Sensing and Control", 5, 2, 3, 2, "Firmware scaffold and polling logic; sensor acquisition and physical fail-safe testing pending"),
     ("Flask REST API", 7, 6, 1, 6, "Readings, kiosk, dispensing, maintenance, alerts, and control routes"),
-    ("External or Local MySQL Database", 6, 5, 1, 5, "Schema and SQLAlchemy models implemented; live deployment and external-MySQL configuration pending"),
+    ("Cloudflare D1 Database", 6, 5, 1, 5, "D1 gateway and shared SQLite/D1 schema implemented; live deployment and data import pending"),
     ("Rule-Based Condition Classifier", 5, 5, 0, 5, "TDS/turbidity moving averages and rates of change"),
     ("Authentication and Role Authorization", 5, 5, 0, 5, "Super admin, admin, maintenance; kiosk session; CSRF and login limits"),
     ("Administrative Dashboard", 6, 6, 0, 6, "Overview, readings, alerts, maintenance, accounts, and status cards"),
@@ -169,7 +169,7 @@ feature_rows = [
     ("Administrator and maintenance role boundaries", "Completed", "Role checks implemented on protected routes"),
     ("Dashboard readings, trends, status, and alerts", "Completed", "Overview and real/empty data states implemented"),
     ("Readings history, alerts, and filter-service views", "Completed", "Dedicated authenticated pages implemented"),
-    ("Cloudflare Pages/Workers external-MySQL deployment", "Pending", "Architecture selected; credentials, Hyperdrive/provider, and deployment configuration pending"),
+    ("Cloudflare Worker, Container, and D1 deployment", "Pending", "Deployment scaffold implemented; account configuration, secrets, data import, and live verification pending"),
 ]
 feature_row = 43
 for name, status, remarks in feature_rows:
@@ -231,7 +231,7 @@ limitation_rows = [
     ("Network operation", "Campus Wi-Fi, HTTPS/REST connectivity, retries, stale readings, network loss, and ESP32 restart behavior require controlled testing."),
     ("Fail-safe operation", "Invalid or stale readings are excluded from normal classification. Critical conditions and fail-safe behavior require final hardware confirmation."),
     ("Data and privacy", "Administrative accounts and protected service/valve actions require secure provisioning, role authorization, and access logging."),
-    ("Cloud deployment", "Pages/Workers may use external MySQL through a compatible Worker provider or Hyperdrive; credentials and database host remain deployment tasks."),
+    ("Cloud deployment", "A Wrangler Worker routes to the Flask Container and D1 gateway; target-account secrets, data import, and deployed validation remain pending."),
     ("Evaluation", "Sensor accuracy, rule-test agreement, API latency, valve response, usability, and ISO/IEC 25010 characteristics require formal tests and reference measurements."),
     ("Claim limitations", "Accuracy and predictive claims must not be reported without independent ground-truth labels and reference measurements."),
 ]

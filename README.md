@@ -1,32 +1,96 @@
 # AquaGuard
 
-AquaGuard is an IoT-based post-filtration water-monitoring, dispensing, and filter-maintenance prototype for a campus fountain.
+AquaGuard is an IoT-based post-filtration water-monitoring, dispensing, and filter-maintenance application for a campus fountain.
 
 ## Stack
 
-- ESP32 firmware: C/C++ using Arduino framework
-- Backend: Python Flask REST API
-- Database: MySQL in production; SQLite for local development
-- Dashboard: HTML5, CSS, JavaScript, Bootstrap
-- Icons: Font Awesome via Cloudflare CDN
+- ESP32 firmware: C/C++ using the Arduino framework
+- Backend: Python Flask REST API, served with Gunicorn in a Cloudflare Container
+- Hosting and routing: Cloudflare Workers, configured with Wrangler
+- Production database: Cloudflare D1
+- Local development database: SQLite
+- Frontend: HTML, CSS, Bootstrap, and TypeScript
 
-## Start locally
+## Project layout
+
+- `src/aquaguard/` contains the Flask application, HTTP adapters, domain logic, persistence adapter, and service classes.
+- `src/frontend/` contains the TypeScript browser application and page controllers.
+- `src/worker/` contains the Wrangler Worker and D1 gateway.
+- `public/static/` contains assets served by Flask, including compiled frontend JavaScript.
+- `migrations/` contains the SQL migrations shared by local SQLite and D1.
+- `firmware/esp32/` contains the ESP32 sketch and its hardware configuration.
+- `scripts/` contains command-line utilities, including staff-account management.
+- `tests/` contains the Python tests.
+
+## Local Flask development
 
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-copy .env.example .env
+Copy-Item .env.example .env
 python run.py
 ```
 
-Provision the super administrator through the protected environment variables `SUPER_ADMIN_USERNAME` and `SUPER_ADMIN_PASSWORD` before first launch. There is no public registration page. the super administrator signs in to **Staff accounts** and creates administrator and maintenance accounts. Change temporary staff passwords after first sign-in.
+Set a unique `SECRET_KEY` and provision the initial super administrator with `SUPER_ADMIN_USERNAME` and `SUPER_ADMIN_PASSWORD` in the private local `.env` file. Do not commit `.env`. The local app uses SQLite and initializes its schema from `migrations/0001_initial.sql`.
 
-The public kiosk is available at `http://127.0.0.1:5000/kiosk`. It shows only the latest status and selected indicators.
+The public kiosk is available at `http://127.0.0.1:5000/kiosk`. The dashboard does not seed sensor readings; real values appear after an ESP32 submits authenticated readings.
 
-## Add accounts from the server terminal
+### Frontend
 
-Use the private terminal, never a public web registration page:
+Install the JavaScript dependencies and check/build the browser application with:
+
+```powershell
+npm ci
+npm run typecheck
+npm run build
+```
+
+## Cloudflare deployment
+
+The deployed path is **Cloudflare Worker → Flask Container → D1 gateway → D1**. The Worker routes app requests to the Container; an outbound HTTP intercept lets Flask issue SQL through the Worker's D1 binding. Do not configure production `DATABASE_URL` or use a SQLite file for deployed persistence.
+
+Prerequisites: a Cloudflare account with Workers Paid plan access for Containers, Node.js/npm, Wrangler, and Docker available to build the Container image.
+
+1. Install dependencies and create a D1 database:
+
+   ```powershell
+   npm ci
+   npx wrangler d1 create aquaguard
+   ```
+
+2. Copy the `database_id` from Wrangler's output into `wrangler.jsonc`, replacing `REPLACE_WITH_WRANGLER_D1_CREATE_ID`.
+3. Apply the schema to the remote D1 database:
+
+   ```powershell
+   npx wrangler d1 migrations apply aquaguard --remote
+   ```
+
+4. Set production secrets without putting credentials in source control:
+
+   ```powershell
+   npx wrangler secret put SECRET_KEY
+   npx wrangler secret put DEVICE_API_TOKEN
+   npx wrangler secret put SUPER_ADMIN_USERNAME
+   npx wrangler secret put SUPER_ADMIN_PASSWORD
+   ```
+
+   Use newly generated values. `SESSION_COOKIE_SECURE=true` is set by the Worker for the Container.
+5. Deploy:
+
+   ```powershell
+   npm run cf:deploy
+   ```
+
+Use `npm run cf:dev` for local Worker development. Create `.dev.vars` from `.dev.vars.example` and fill it with local-only secret values. Never commit `.dev.vars`. Local Worker D1 state is separate from the local Flask `.env` SQLite database.
+
+Before production cutover, import and verify any existing records; this repository does not include a MySQL-to-D1 data import. Configure Cloudflare Access for staff-facing pages and verify the kiosk and ESP32 API remain reachable as intended. The app's device token and user authentication remain required; Access is not a replacement for them. Exercise login, staff roles, reading ingestion, critical-condition handling, and rollback against a deployed preview before serving production traffic.
+
+## Staff accounts
+
+There is no public registration page. After the super administrator signs in to **Staff accounts**, they can create administrator and maintenance accounts. Change temporary staff passwords after first sign-in.
+
+For private terminal account management:
 
 ```powershell
 python scripts/manage_users.py add --username test-admin --role admin
@@ -34,42 +98,22 @@ python scripts/manage_users.py add --username test-maintenance --role maintenanc
 python scripts/manage_users.py list
 ```
 
-The command securely prompts for the temporary password and confirms it before saving a password hash. Roles:
+The command prompts for a temporary password and stores its hash. Roles:
 
 - `super_admin`: user-account management and protected administration
 - `admin`: protected operations and maintenance functions
 - `maintenance`: filter and maintenance records
 
-Students and faculty do not need login accounts. They use the local/public kiosk and dashboard view according to the document’s user roles.
+Students and faculty do not need login accounts; they use the kiosk and dashboard view according to the application's user roles.
 
-The kiosk itself requires no account.
-
-## Test
+## Tests
 
 ```powershell
-pytest -q
+python -m pytest -q
+npm run typecheck
+npm run build
+npm run cf:typecheck
 ```
-
-The dashboard does not generate or seed sensor data. Unit tests use isolated data only. Real values appear only after the ESP32 submits authenticated readings.
-
-## Deployment
-
-Use HTTPS behind a production WSGI server and reverse proxy. Set `SECRET_KEY`, a unique `DEVICE_API_TOKEN`, `DATABASE_URL`, and `SESSION_COOKIE_SECURE=true`. Generate new credentials; never reuse local testing credentials. Use the MySQL schema and configure firewall rules so the ESP32 can reach only the API endpoint.
-
-### Deploy to Vercel
-
-Connect this repository to Vercel or run the Vercel CLI from the repository root. Vercel discovers the Flask application in `wsgi.py`; browser assets are in `public/static` and are served at `/static`.
-
-Configure these environment variables in the Vercel project before deploying:
-
-- `SECRET_KEY`: a unique, randomly generated secret.
-- `DATABASE_URL`: a persistent, externally hosted MySQL database connection string, for example `mysql+pymysql://USER:PASSWORD@HOST:3306/aquaguard`. URL-encode special characters in the username or password if required by the provider.
-- `SESSION_COOKIE_SECURE=true`.
-- `SUPER_ADMIN_USERNAME` and `SUPER_ADMIN_PASSWORD`: credentials for the initial super administrator. Use a password of at least 12 characters.
-- `DEVICE_API_TOKEN`: a unique token configured on the ESP32.
-- `KIOSK_API_TOKEN`: set this if the kiosk token is used by your device configuration.
-
-SQLite is suitable for local development only. Vercel function storage is ephemeral, so the app rejects a SQLite `DATABASE_URL` when running on Vercel. Ensure the database provider allows connections from Vercel. The app creates its tables and provisions the initial super administrator when it first connects to an empty database. After deployment, configure the ESP32 to send readings to `https://YOUR-DOMAIN/api/readings`.
 
 ## Safety and scope
 
@@ -79,14 +123,4 @@ SQLite is suitable for local development only. Vercel function storage is epheme
 - A Critical TDS/turbidity assessment takes priority and must close or stop water flow.
 - Valve events distinguish issued commands, ESP32-reported states, and physical feedback.
 - The solenoid valve requires a separate regulated 12 V supply through a compatible relay or driver. It must not be powered from an ESP32 GPIO.
-- The exact cooling unit, touchscreen, pump, valve, and relay datasheets remain to be confirmed before fabrication.
-
-## MySQL
-
-Set `DATABASE_URL` in `.env`, for example:
-
-```text
-mysql+pymysql://aquaguard_user:password@localhost/aquaguard
-```
-
-The SQL reference schema is in `schema.sql`.
+- Confirm datasheets for the cooling unit, touchscreen, pump, valve, and relay before fabrication.
