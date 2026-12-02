@@ -63,6 +63,7 @@ class KioskController {
     formatReading(value, digits) {
         return value === null || !Number.isFinite(value) ? '—' : value.toFixed(digits);
     }
+    // Update
     updateStatus(data) {
         if (!this.statusPanel || !this.statusLabel || !this.statusIcon)
             return;

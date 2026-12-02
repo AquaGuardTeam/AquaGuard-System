@@ -4,7 +4,7 @@ import pytest
 
 from aquaguard import create_app
 from aquaguard.extensions import db
-from aquaguard.models import Device, Filter, MaintenanceRecord, User
+from aquaguard.models import Device, Filter, FilterAssessment, MaintenanceRecord, SensorReading, User, ValveEvent
 from aquaguard.services import AccountManagementService, MaintenanceService
 
 
@@ -51,6 +51,32 @@ def test_maintenance_service_replaces_previous_active_filter(app_context):
 
     assert Filter.query.get(first.id).status == 'replaced'
     assert Filter.query.get(second.id).status == 'active'
+
+
+def test_prototype_mode_seeds_dashboard_and_kiosk_records():
+    class PrototypeConfig:
+        SECRET_KEY = 'prototype-test-secret'
+        DATABASE_URL = 'sqlite:///:memory:'
+        PROTOTYPE_MODE = True
+        DEVICE_API_TOKEN = None
+        SUPER_ADMIN_USERNAME = None
+        SUPER_ADMIN_PASSWORD = None
+
+        @classmethod
+        def validate(cls):
+            pass
+
+    app = create_app(PrototypeConfig)
+    with app.app_context():
+        assert len(Device.query.all()) == 1
+        assert len(SensorReading.query.all()) == 8
+        assert len(Filter.query.all()) == 1
+        assert len(FilterAssessment.query.all()) == 1
+        assert len(ValveEvent.query.all()) == 1
+        latest = SensorReading.query.order_by(SensorReading.timestamp.desc()).first()
+        assert latest.ph == 7.24
+        assert latest.tds_ppm == 42.0
+        assert latest.turbidity_ntu == 1.52
 
 
 def test_maintenance_service_marks_replaced_filter_and_records_service(app_context):

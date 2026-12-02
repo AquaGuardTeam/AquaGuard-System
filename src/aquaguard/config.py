@@ -8,6 +8,7 @@ class Config:
     DEVICE_API_TOKEN = os.getenv('DEVICE_API_TOKEN')
     SUPER_ADMIN_USERNAME = os.getenv('SUPER_ADMIN_USERNAME')
     SUPER_ADMIN_PASSWORD = os.getenv('SUPER_ADMIN_PASSWORD')
+    PROTOTYPE_MODE = os.getenv('PROTOTYPE_MODE', 'true').lower() == 'true'
     MOVING_AVERAGE_WINDOW = int(os.getenv('MOVING_AVERAGE_WINDOW', '5'))
     MAX_CONTENT_LENGTH = int(os.getenv('MAX_CONTENT_LENGTH', '16384'))
     SESSION_COOKIE_HTTPONLY = True

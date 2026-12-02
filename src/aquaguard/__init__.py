@@ -1,4 +1,5 @@
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
 
 from flask import Flask
 from flask_login import LoginManager
@@ -17,6 +18,80 @@ login_manager = LoginManager()
 login_manager.login_view = 'web.login'
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _seed_prototype_data(app):
+    """Add demonstration records only when prototype mode starts with no telemetry."""
+    if not app.config.get('PROTOTYPE_MODE', False):
+        return
+
+    from aquaguard.models import Device, Filter, FilterAssessment, SensorReading, ValveEvent
+    from werkzeug.security import generate_password_hash
+
+    if SensorReading.query.first():
+        return
+
+    device = Device.query.first()
+    if not device:
+        token = app.config.get('DEVICE_API_TOKEN') or 'prototype-local-device-token'
+        device = Device(
+            id=1,
+            name='SBH-Fountain-01',
+            location='Saint Benedict Hall',
+            api_token_hash=generate_password_hash(token),
+            status='online',
+        )
+        db.session.add(device)
+        db.session.flush()
+
+    active_filter = Filter.query.filter_by(device_id=device.id, status='active').first()
+    if not active_filter:
+        active_filter = Filter(
+            id=1,
+            device_id=device.id,
+            filter_type='Prototype carbon block filter',
+            installed_at=datetime.now(timezone.utc) - timedelta(days=21),
+            status='active',
+        )
+        db.session.add(active_filter)
+        db.session.flush()
+
+    now = datetime.now(timezone.utc)
+    samples = (
+        (23, 7.28, 38.0, 1.20),
+        (20, 7.26, 39.0, 1.24),
+        (17, 7.25, 40.0, 1.29),
+        (14, 7.22, 41.0, 1.34),
+        (11, 7.21, 42.0, 1.39),
+        (8, 7.24, 41.5, 1.44),
+        (5, 7.23, 42.0, 1.48),
+        (0.033, 7.24, 42.0, 1.52),
+    )
+    for hours_ago, ph, tds, turbidity in samples:
+        db.session.add(SensorReading(
+            device_id=device.id,
+            timestamp=now - timedelta(hours=hours_ago),
+            ph=ph,
+            tds_ppm=tds,
+            turbidity_ntu=turbidity,
+            validity_status='valid',
+        ))
+
+    db.session.add(FilterAssessment(
+        filter_id=active_filter.id,
+        timestamp=now,
+        condition='Normal',
+        trend_summary='Prototype data: TDS and turbidity are within normal ranges.',
+        rule_version='AG-PROTOTYPE-1.0',
+    ))
+    db.session.add(ValveEvent(
+        device_id=device.id,
+        command='open',
+        requested_at=now,
+        reported_state='open',
+        feedback_available=True,
+    ))
+    db.session.commit()
 
 
 def create_app(config_object=Config):
@@ -70,6 +145,8 @@ def create_app(config_object=Config):
                 device.api_token_hash = generate_password_hash(app.config['DEVICE_API_TOKEN'])
                 db.session.add(device)
             db.session.commit()
+
+        _seed_prototype_data(app)
 
     @app.cli.command('create-user')
     @click.option('--username', prompt=True)

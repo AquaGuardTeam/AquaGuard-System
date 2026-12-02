@@ -34,7 +34,7 @@ python run.py
 
 Set a unique `SECRET_KEY` and provision the initial super administrator with `SUPER_ADMIN_USERNAME` and `SUPER_ADMIN_PASSWORD` in the private local `.env` file. Do not commit `.env`. The local app uses SQLite and initializes its schema from `migrations/0001_initial.sql`.
 
-The public kiosk is available at `http://127.0.0.1:5000/kiosk`. The dashboard does not seed sensor readings; real values appear after an ESP32 submits authenticated readings.
+The public kiosk is available at `http://127.0.0.1:5000/kiosk`. Set `PROTOTYPE_MODE=true` in `.env` to automatically add demonstration device metadata, filter status, pH/TDS/turbidity history, a Normal fountain assessment, and valve state to the local database when no readings exist. Set it to `false` for a real-data-only environment. Real ESP32 readings are never replaced by the prototype seed.
 
 ### Frontend
 
