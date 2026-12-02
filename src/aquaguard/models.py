@@ -145,15 +145,26 @@ class DispensingEvent(Model):
 
 class User(Model, UserMixin):
     __table__ = 'users'
-    __columns__ = ('id', 'username', 'password_hash', 'role', 'created_at')
+    __columns__ = (
+        'id', 'username', 'password_hash', 'role', 'created_at',
+        'is_active', 'must_change_password',
+    )
     __datetime_fields__ = ('created_at',)
-    __defaults__ = {'role': lambda: 'viewer', 'created_at': _now}
+    __boolean_fields__ = ('is_active', 'must_change_password')
+    __defaults__ = {
+        'role': lambda: 'viewer',
+        'created_at': _now,
+        'is_active': lambda: True,
+        'must_change_password': lambda: False,
+    }
 
     id = Column('id')
     username = Column('username')
     password_hash = Column('password_hash')
     role = Column('role')
     created_at = Column('created_at')
+    is_active = Column('is_active')
+    must_change_password = Column('must_change_password')
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -163,11 +174,15 @@ class User(Model, UserMixin):
 
     @property
     def is_administrator(self):
-        return self.role in ('super_admin', 'admin', 'maintenance')
+        return self.is_active and self.role in ('super_admin', 'admin', 'maintenance')
 
     @property
     def is_super_admin(self):
-        return self.role == 'super_admin'
+        return self.is_active and self.role == 'super_admin'
+
+    @property
+    def is_authenticated(self):
+        return self.is_active
 
 
 @login_manager.user_loader

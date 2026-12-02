@@ -1,34 +1,127 @@
 {% extends 'base.html' %}
-{% block title %}Staff accounts | AquaGuard{% endblock %}
+{% block title %}Accounts | AquaGuard{% endblock %}
+{% block styles %}<link data-page-style href="{{ url_for('static', filename='css/admin_users.css') }}?v=5" rel="stylesheet">{% endblock %}
 {% block body %}
-<div class="app-shell">
+<div class="app-shell accounts-page">
   <aside class="sidebar">
     <a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt="AquaGuard"><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a>
-    <nav><a href="{{ url_for('web.dashboard') }}"><i class="fa-solid fa-chart-line"></i><span>Overview</span></a><a href="{{ url_for('web.readings_page') }}"><i class="fa-solid fa-droplet"></i><span>Readings</span></a>{% if current_user.is_administrator %}<a href="{{ url_for('web.maintenance_page') }}"><i class="fa-solid fa-screwdriver-wrench"></i><span>Maintenance</span></a>{% endif %}<a class="active" href="{{ url_for('web.manage_users') }}"><i class="fa-solid fa-user-shield"></i><span>Accounts</span></a><a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span></a></nav>
-    <a class="sidebar-user" href="{{ url_for('web.logout') }}"><span class="avatar">{{ current_user.username[0]|upper }}</span><span><strong>{{ current_user.username }}</strong><small>{{ current_user.role|replace('_', ' ')|title }}</small></span><i class="fa-solid fa-arrow-right-from-bracket"></i></a>
+    <nav aria-label="Main navigation"><a href="{{ url_for('web.dashboard') }}"><i class="fa-solid fa-chart-line"></i><span>Overview</span></a><a href="{{ url_for('web.readings_page') }}"><i class="fa-solid fa-droplet"></i><span>Readings</span></a><a href="{{ url_for('web.maintenance_page') }}"><i class="fa-solid fa-screwdriver-wrench"></i><span>Maintenance</span></a><a class="active" aria-current="page" href="{{ url_for('web.manage_users') }}"><i class="fa-solid fa-user-shield"></i><span>Accounts</span></a><a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span></a></nav>
+    <a class="sidebar-user" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><span class="avatar">{{ current_user.username[0]|upper }}</span><span><strong>{{ current_user.username }}</strong><small>{{ current_user.role|replace('_', ' ')|title }}</small></span><i class="fa-solid fa-arrow-right-from-bracket"></i></a>
   </aside>
 
-  <main class="workspace inner-workspace" id="main-content">
-    <header class="workspace-header"><div><p class="eyebrow">Super administrator</p><h1>Staff accounts</h1></div></header>
+  <main class="workspace inner-workspace accounts-workspace" id="main-content">
+    <header class="accounts-header">
+      <div><p class="eyebrow">Access management</p><h1>Accounts</h1><p>Manage administrator and maintenance staff access.</p></div>
+      <button class="accounts-header-action" type="button" data-open-create><i class="fa-solid fa-user-plus"></i>Add account</button>
+    </header>
+
     {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="flash-message {{ category }}"><i class="fa-solid {{ 'fa-circle-check' if category == 'success' else 'fa-circle-exclamation' }}"></i>{{ message }}</div>{% endfor %}{% endwith %}
 
-    <section class="accounts-grid">
-      <article class="panel account-form-panel">
-        <header class="table-header"><div><p class="eyebrow">Provision account</p><h2>Add staff account</h2></div></header>
-        <form method="post" class="account-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <div class="field"><label for="username">Username</label><input id="username" name="username" minlength="3" required></div>
-          <div class="field"><label for="password">Temporary password</label><input id="password" name="password" type="password" minlength="12" autocomplete="new-password" required></div>
-          <div class="field"><label for="role">Role</label><select id="role" name="role" required><option value="">Select role</option><option value="admin">Administrator</option><option value="maintenance">Maintenance personnel</option></select></div>
-          <button class="primary-action" type="submit"><i class="fa-solid fa-plus"></i>Create account</button>
-        </form>
-      </article>
+    <section class="account-overview" aria-label="Account summary">
+      <article class="account-summary-card"><span class="account-summary-icon"><i class="fa-solid fa-users"></i></span><div><span>Total accounts</span><strong>{{ users|length }}</strong></div></article>
+      <article class="account-summary-card"><span class="account-summary-icon"><i class="fa-solid fa-user-shield"></i></span><div><span>Administrators</span><strong>{{ administrator_count }}</strong></div></article>
+      <article class="account-summary-card"><span class="account-summary-icon"><i class="fa-solid fa-screwdriver-wrench"></i></span><div><span>Maintenance staff</span><strong>{{ maintenance_count }}</strong></div></article>
+    </section>
 
-      <article class="panel account-directory">
-        <header class="table-header"><div><p class="eyebrow">Authorized accounts</p><h2>Directory</h2></div><span class="table-count">{{ users|length }} accounts</span></header>
-        {% if users %}<div class="account-list">{% for user in users %}<article class="account-row"><span class="account-avatar">{{ user.username[0]|upper }}</span><div><strong>{{ user.username }}</strong><small>{{ user.role|replace('_', ' ')|title }}</small></div><span class="record-status active">Active</span></article>{% endfor %}</div>{% else %}<div class="empty-state"><i class="fa-solid fa-user-shield"></i><strong>No accounts</strong><span>No staff accounts have been provisioned.</span></div>{% endif %}
-      </article>
+    <section class="panel account-directory" aria-labelledby="account-directory-title">
+      <header class="accounts-panel-header directory-header"><div><span class="accounts-kicker">Team access</span><h2 id="account-directory-title">Account directory</h2><p>Search accounts, review access, and manage account settings.</p></div><span class="directory-count">{{ users|length }} {{ 'account' if users|length == 1 else 'accounts' }}</span></header>
+      <div class="account-filters" {% if not users %}hidden{% endif %}>
+        <div class="account-filter-row">
+          <div class="account-filter-field"><label for="role-filter">Role</label><select id="role-filter"><option value="">All roles</option><option value="super_admin">Super Admin</option><option value="admin">Administrator</option><option value="maintenance">Maintenance</option></select></div>
+          <div class="account-filter-field"><label for="status-filter">Status</label><select id="status-filter"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
+        </div>
+        <div class="account-search">
+          <label for="account-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span class="sr-only">Search accounts</span></label>
+          <input id="account-search" type="search" placeholder="Search by username" autocomplete="off">
+          <span class="account-search-count" aria-live="polite"></span>
+        </div>
+      </div>
+      {% if users %}
+      <div class="account-table-wrap">
+        <table class="account-table">
+          <thead><tr><th>Username</th><th>Role</th><th>Date created</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>
+            {% for user in users %}
+            <tr data-account-row data-search="{{ user.username|lower }}" data-role="{{ user.role }}" data-status="{{ 'active' if user.is_active else 'inactive' }}">
+              <td><div class="account-identity"><span class="account-avatar">{{ user.username[0]|upper }}</span><strong>{{ user.username }}</strong>{% if user.must_change_password %}<span class="pending-badge">Password update required</span>{% endif %}{% if user.id == current_user.id %}<span class="you-badge">You</span>{% endif %}</div></td>
+              <td><span class="role-badge {{ user.role }}">{{ user.role|replace('_', ' ')|title }}</span></td>
+              <td>{{ user.created_at.strftime('%d %b %Y') }}</td>
+              <td><span class="account-status {{ 'active' if user.is_active else 'inactive' }}"><i></i>{{ 'Active' if user.is_active else 'Inactive' }}</span></td>
+              <td class="account-actions-cell">
+                {% if user.id != current_user.id and user.role != 'super_admin' %}
+                <details class="account-actions-menu">
+                  <summary class="account-menu-trigger" aria-label="Actions for {{ user.username }}"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></summary>
+                  <div class="account-menu-popover">
+                    <button type="button" data-edit-account data-user-id="{{ user.id }}" data-username="{{ user.username }}" data-role="{{ user.role }}"><i class="fa-solid fa-pen-to-square"></i>Edit role</button>
+                    <button type="button" data-reset-password data-user-id="{{ user.id }}" data-username="{{ user.username }}"><i class="fa-solid fa-key"></i>Reset password</button>
+                    <button type="button" data-toggle-account data-user-id="{{ user.id }}" data-username="{{ user.username }}" data-active="{{ 'true' if user.is_active else 'false' }}"><i class="fa-solid {{ 'fa-user-slash' if user.is_active else 'fa-user-check' }}"></i>{{ 'Deactivate' if user.is_active else 'Activate' }}</button>
+                    <button class="destructive-menu-action" type="button" data-delete-account data-user-id="{{ user.id }}" data-username="{{ user.username }}" data-role="{{ user.role|replace('_', ' ')|title }}"><i class="fa-solid fa-trash-can"></i>Delete account</button>
+                  </div>
+                </details>
+                {% elif user.id == current_user.id %}<span class="account-self-note">Current account</span>
+                {% else %}<span class="account-self-note">Protected role</span>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <p class="account-no-results" hidden>No accounts match these filters.</p>
+      </div>
+      {% else %}
+      <div class="accounts-empty"><i class="fa-solid fa-users"></i><strong>No accounts yet</strong><span>Create an account to give a team member access.</span></div>
+      {% endif %}
+      <footer class="account-directory-footer"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>Activity records are retained; accounts linked to maintenance or valve activity cannot be deleted.</footer>
     </section>
   </main>
+
+<dialog class="account-dialog" id="create-account-dialog" aria-labelledby="create-dialog-title">
+  <form method="dialog" class="dialog-close-form"><button type="submit" class="dialog-close-button" aria-label="Close form"><i class="fa-solid fa-xmark"></i></button></form>
+  <header class="account-dialog-header"><span class="accounts-kicker">New access</span><h2 id="create-dialog-title">Add account</h2><p>New accounts must change their temporary password at first sign-in.</p></header>
+  <form method="post" class="account-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="form_action" value="create_user">
+    <div class="field"><label for="create-username">Username</label><input id="create-username" name="username" minlength="3" maxlength="80" autocomplete="username" required placeholder="Enter a username"></div>
+    <div class="field"><label for="create-password">Temporary password</label><div class="password-control"><input id="create-password" name="password" type="password" minlength="12" autocomplete="new-password" required placeholder="At least 12 characters"><button type="button" data-toggle-password aria-label="Show password" aria-pressed="false"><i class="fa-regular fa-eye"></i></button></div><div class="password-tools"><span class="field-hint">User must change it at first sign-in.</span><div><button type="button" data-generate-password data-password-target="create-password">Generate</button><button type="button" data-copy-password data-password-target="create-password">Copy</button></div></div><small class="password-copy-status" data-copy-status aria-live="polite"></small></div>
+    <div class="field"><label for="create-role">Role</label><select id="create-role" name="role" required><option value="">Select role</option><option value="admin">Administrator</option><option value="maintenance">Maintenance staff</option></select><small class="field-hint">Administrator: system and water-quality access. Maintenance: service records.</small></div>
+    <div class="account-dialog-actions"><button class="dialog-secondary-action" type="button" data-close-dialog>Cancel</button><button class="dialog-primary-action" type="submit"><i class="fa-solid fa-user-plus"></i>Create account</button></div>
+  </form>
+</dialog>
+
+<dialog class="account-dialog" id="edit-role-dialog" aria-labelledby="edit-role-title">
+  <form method="dialog" class="dialog-close-form"><button type="submit" class="dialog-close-button" aria-label="Close form"><i class="fa-solid fa-xmark"></i></button></form>
+  <header class="account-dialog-header"><span class="accounts-kicker">Account access</span><h2 id="edit-role-title">Edit role</h2><p>Update access for <strong data-edit-username></strong>.</p></header>
+  <form method="post" class="account-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="form_action" value="update_role"><input type="hidden" name="user_id">
+    <div class="field"><label for="edit-role">Role</label><select id="edit-role" name="role" required><option value="admin">Administrator</option><option value="maintenance">Maintenance staff</option></select></div>
+    <div class="account-dialog-actions"><button class="dialog-secondary-action" type="button" data-close-dialog>Cancel</button><button class="dialog-primary-action" type="submit">Save role</button></div>
+  </form>
+</dialog>
+
+<dialog class="account-dialog" id="reset-password-dialog" aria-labelledby="reset-password-title">
+  <form method="dialog" class="dialog-close-form"><button type="submit" class="dialog-close-button" aria-label="Close form"><i class="fa-solid fa-xmark"></i></button></form>
+  <header class="account-dialog-header"><span class="accounts-kicker">Sign-in access</span><h2 id="reset-password-title">Reset temporary password</h2><p>For <strong data-reset-username></strong>. The user must change it at next sign-in.</p></header>
+  <form method="post" class="account-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="form_action" value="reset_password"><input type="hidden" name="user_id">
+    <div class="field"><label for="reset-password">Temporary password</label><div class="password-control"><input id="reset-password" name="password" type="password" minlength="12" autocomplete="new-password" required placeholder="At least 12 characters"><button type="button" data-toggle-password aria-label="Show password" aria-pressed="false"><i class="fa-regular fa-eye"></i></button></div><div class="password-tools"><span class="field-hint">User must change it at next sign-in.</span><div><button type="button" data-generate-password data-password-target="reset-password">Generate</button><button type="button" data-copy-password data-password-target="reset-password">Copy</button></div></div><small class="password-copy-status" data-copy-status aria-live="polite"></small></div>
+    <div class="account-dialog-actions"><button class="dialog-secondary-action" type="button" data-close-dialog>Cancel</button><button class="dialog-primary-action" type="submit">Reset password</button></div>
+  </form>
+</dialog>
+
+<dialog class="account-confirm-dialog" id="delete-account-dialog" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+  <form method="dialog" class="confirm-dialog-close"><button type="submit" class="confirm-close-button" aria-label="Close confirmation"><i class="fa-solid fa-xmark"></i></button></form>
+  <span class="confirm-warning-icon"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></span>
+  <h2 id="delete-dialog-title">Delete account?</h2>
+  <p id="delete-dialog-description">This will permanently remove this account. This action cannot be undone.</p>
+  <div class="confirm-account-summary"><span class="account-avatar" data-confirm-avatar></span><div><strong data-confirm-username></strong><small data-confirm-role></small></div></div>
+  <p class="confirm-history-note">Accounts linked to recorded activity cannot be deleted to preserve the audit history.</p>
+  <form method="post" action="{{ url_for('web.manage_users') }}" class="confirm-dialog-actions"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="form_action" value="delete_user"><input type="hidden" name="user_id" value=""><button class="confirm-cancel-action" type="button" data-cancel-delete>Cancel</button><button class="confirm-delete-action" type="submit"><i class="fa-solid fa-trash-can"></i>Delete account</button></form>
+</dialog>
+
+<dialog class="account-confirm-dialog" id="status-account-dialog" aria-labelledby="status-dialog-title">
+  <form method="dialog" class="confirm-dialog-close"><button type="submit" class="confirm-close-button" aria-label="Close confirmation"><i class="fa-solid fa-xmark"></i></button></form>
+  <span class="confirm-warning-icon"><i class="fa-solid fa-user-slash" data-status-icon></i></span>
+  <h2 id="status-dialog-title" data-status-title>Change account status?</h2>
+  <p data-status-description></p>
+  <form method="post" action="{{ url_for('web.manage_users') }}" class="confirm-dialog-actions"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="form_action" value="set_account_active"><input type="hidden" name="user_id" value=""><input type="hidden" name="is_active" value=""><button class="confirm-cancel-action" type="button" data-cancel-status>Cancel</button><button class="confirm-delete-action status-confirm-action" type="submit" data-status-submit>Confirm</button></form>
+</dialog>
 </div>
 {% endblock %}

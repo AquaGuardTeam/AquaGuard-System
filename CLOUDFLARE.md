@@ -10,7 +10,7 @@ Browser / ESP32 → Wrangler Worker → Flask Container → D1 gateway → D1
 
 The Worker routes requests to the Flask Container. Flask uses the `D1_GATEWAY_URL` HTTP client in `src/aquaguard/extensions.py`; the Container's outbound HTTP intercept directs that virtual host to the Worker's `D1Gateway` entrypoint. The gateway uses the `AQUAGUARD_DB` binding. The same persistence API uses SQLite for local Flask development.
 
-The Container filesystem is not the application database. Do not mount or configure a local SQLite database for production, and do not point Flask at a D1 binding as if it were a database URL.
+The Container filesystem is not the application database. Do not mount or configure a local SQLite database for production, and do not point Flask at a D1 binding as if it were a database URL. The Worker explicitly disables `PROTOTYPE_MODE` and `SIMULATE_SENSOR_READINGS` in the Container environment, so prototype seed data and generated sensor streams are not used in deployed requests.
 
 ## Initial setup
 
@@ -56,7 +56,7 @@ The Container filesystem is not the application database. Do not mount or config
 
 ## Database and data cutover
 
-`migrations/0001_initial.sql` is used for local SQLite initialization and Wrangler D1 migrations. The old MySQL schema has been removed. No MySQL-to-D1 import utility or production data cutover is included; export, transform, import, and verify any existing records separately before moving production traffic. Retain a verified backup and rollback plan.
+Numbered SQL files in `migrations/` are used for local SQLite initialization and Wrangler D1 migrations. Apply new account access-control fields with `npm run cf:migrate:remote` before deploying code that reads them. The old MySQL schema has been removed. No MySQL-to-D1 import utility or production data cutover is included; export, transform, import, and verify any existing records separately before moving production traffic. Retain a verified backup and rollback plan.
 
 ## Access and verification
 

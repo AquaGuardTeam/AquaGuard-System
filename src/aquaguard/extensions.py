@@ -218,11 +218,17 @@ class DatabaseClient:
     def initialize(self):
         if self._d1:
             return
-        migration = Path(__file__).resolve().parents[2] / 'migrations' / '0001_initial.sql'
-        schema = migration.read_text(encoding='utf-8')
+        migrations_directory = Path(__file__).resolve().parents[2] / 'migrations'
         connection = self._connect()
         try:
-            connection.executescript(schema)
+            migration_files = sorted(migrations_directory.glob('[0-9][0-9][0-9][0-9]_*.sql'))
+            for migration in migration_files:
+                version = int(migration.name[:4])
+                current_version = connection.execute('PRAGMA user_version').fetchone()[0]
+                if version <= current_version:
+                    continue
+                connection.executescript(migration.read_text(encoding='utf-8'))
+                connection.execute(f'PRAGMA user_version = {version}')
         finally:
             if connection is not self._memory_connection:
                 connection.close()
@@ -235,6 +241,12 @@ class DatabaseClient:
             'maintenance_records', 'filters', 'sensor_readings', 'devices', 'users',
         )
         self.batch([(f'DROP TABLE IF EXISTS {_quote_identifier(table)}', ()) for table in tables])
+        connection = self._connect()
+        try:
+            connection.execute('PRAGMA user_version = 0')
+        finally:
+            if connection is not self._memory_connection:
+                connection.close()
 
     def _connect(self):
         if self._memory_connection:

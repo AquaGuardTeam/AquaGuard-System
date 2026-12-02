@@ -110,6 +110,8 @@ export class AquaGuardContainer extends DurableObject<Env> {
       const env: Record<string, string> = {
         D1_GATEWAY_URL: 'http://aquaguard.d1',
         SESSION_COOKIE_SECURE: 'true',
+        PROTOTYPE_MODE: 'false',
+        SIMULATE_SENSOR_READINGS: 'false',
       };
       for (const key of ['SECRET_KEY', 'DEVICE_API_TOKEN', 'SUPER_ADMIN_USERNAME', 'SUPER_ADMIN_PASSWORD'] as const) {
         const value = this.env[key];

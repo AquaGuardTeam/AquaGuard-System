@@ -32,9 +32,9 @@ Copy-Item .env.example .env
 python run.py
 ```
 
-Set a unique `SECRET_KEY` and provision the initial super administrator with `SUPER_ADMIN_USERNAME` and `SUPER_ADMIN_PASSWORD` in the private local `.env` file. Do not commit `.env`. The local app uses SQLite and initializes its schema from `migrations/0001_initial.sql`.
+Set a unique `SECRET_KEY` and provision the initial super administrator with `SUPER_ADMIN_USERNAME` and `SUPER_ADMIN_PASSWORD` in the private local `.env` file. Do not commit `.env`. The local app uses SQLite and applies numbered SQL migrations from `migrations/` on startup.
 
-The public kiosk is available at `http://127.0.0.1:5000/kiosk`. Set `PROTOTYPE_MODE=true` in `.env` to automatically add demonstration device metadata, filter status, pH/TDS/turbidity history, a Normal fountain assessment, and valve state to the local database when no readings exist. Set it to `false` for a real-data-only environment. Real ESP32 readings are never replaced by the prototype seed.
+The public kiosk is available at `http://127.0.0.1:5000/kiosk`. For local interface demonstrations, set `PROTOTYPE_MODE=true` and `SIMULATE_SENSOR_READINGS=true` in `.env` to add sample device metadata and an automatically changing pH/TDS/turbidity stream to the dashboard, readings page, and kiosk. The changing stream is generated in memory and is never written to sensor, alert, or maintenance records. Initial sample records may be seeded into an empty local database when prototype mode starts. Set `SIMULATE_SENSOR_READINGS=false` to stop the changing overlay, or set `PROTOTYPE_MODE=false` to disable both prototype seeding and simulated readings. The Cloudflare Worker explicitly sets both flags to `false`; deployed containers use actual stored readings only.
 
 ### Frontend
 

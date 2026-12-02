@@ -1,8 +1,8 @@
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
-from flask import Flask
-from flask_login import LoginManager
+from flask import Flask, jsonify, redirect, request, url_for
+from flask_login import LoginManager, current_user
 from flask_wtf import CSRFProtect
 import click
 from dotenv import load_dotenv
@@ -49,7 +49,7 @@ def _seed_prototype_data(app):
         active_filter = Filter(
             id=1,
             device_id=device.id,
-            filter_type='Prototype carbon block filter',
+            filter_type='Carbon block cartridge',
             installed_at=datetime.now(timezone.utc) - timedelta(days=21),
             status='active',
         )
@@ -81,8 +81,8 @@ def _seed_prototype_data(app):
         filter_id=active_filter.id,
         timestamp=now,
         condition='Normal',
-        trend_summary='Prototype data: TDS and turbidity are within normal ranges.',
-        rule_version='AG-PROTOTYPE-1.0',
+        trend_summary='TDS and turbidity are within normal ranges.',
+        rule_version='AG-RULE-1.0',
     ))
     db.session.add(ValveEvent(
         device_id=device.id,
@@ -116,6 +116,18 @@ def create_app(config_object=Config):
 
     app.register_blueprint(api, url_prefix='/api')
     app.register_blueprint(web)
+
+    @app.before_request
+    def require_password_change():
+        if request.endpoint == 'static':
+            return None
+        if not current_user.is_authenticated or not current_user.must_change_password:
+            return None
+        if request.endpoint in ('web.change_password', 'web.logout'):
+            return None
+        if request.path.startswith('/api/'):
+            return jsonify(error='Password change required'), 403
+        return redirect(url_for('web.change_password'))
 
     with app.app_context():
         db.create_all()

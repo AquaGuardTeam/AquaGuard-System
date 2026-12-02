@@ -1,80 +1,177 @@
 {% extends 'base.html' %}
 {% block title %}Maintenance | AquaGuard{% endblock %}
-{% block styles %}<link href="{{ url_for('static', filename='css/maintenance.css') }}?v=2" rel="stylesheet">{% endblock %}
+{% block styles %}<link data-page-style href="{{ url_for('static', filename='css/maintenance.css') }}?v=7" rel="stylesheet">{% endblock %}
 {% block body %}
 <div class="app-shell maintenance-page">
   <aside class="sidebar">
     <a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt="AquaGuard"><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a>
-    <nav>
-      <a href="{{ url_for('web.dashboard') }}"><i class="fa-solid fa-chart-line"></i><span>Overview</span></a>
-      <a href="{{ url_for('web.readings_page') }}"><i class="fa-solid fa-droplet"></i><span>Readings</span></a>
+    <nav aria-label="Main navigation">
+      {% if current_user.role in ('super_admin', 'admin') %}<a href="{{ url_for('web.dashboard') }}"><i class="fa-solid fa-chart-line"></i><span>Overview</span></a>
+      <a href="{{ url_for('web.readings_page') }}"><i class="fa-solid fa-droplet"></i><span>Readings</span></a>{% endif %}
       <a class="active" href="{{ url_for('web.maintenance_page') }}" aria-current="page"><i class="fa-solid fa-screwdriver-wrench"></i><span>Maintenance</span></a>
       {% if current_user.is_super_admin %}<a href="{{ url_for('web.manage_users') }}"><i class="fa-solid fa-user-shield"></i><span>Accounts</span></a>{% endif %}
-      <a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span></a>
+      {% if current_user.role in ('super_admin', 'admin') %}<a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span></a>{% endif %}
     </nav>
-    <a class="sidebar-user" href="{{ url_for('web.logout') }}"><span class="avatar">{{ current_user.username[0]|upper }}</span><span><strong>{{ current_user.username }}</strong><small>{{ current_user.role|replace('_', ' ')|title }}</small></span><i class="fa-solid fa-arrow-right-from-bracket"></i></a>
+    <a class="sidebar-user" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><span class="avatar">{{ current_user.username[0]|upper }}</span><span><strong>{{ current_user.username }}</strong><small>{{ current_user.role|replace('_', ' ')|title }}</small></span><i class="fa-solid fa-arrow-right-from-bracket"></i></a>
   </aside>
 
   <main class="workspace maintenance-workspace" id="main-content">
     <header class="maintenance-header">
-      <div><p class="eyebrow">Filter records</p><h1>Maintenance</h1></div>
-      {% if filters %}<span class="header-status"><i></i>{{ filters|selectattr('status','equalto','active')|list|length }} active filter</span>{% endif %}
+      <div><p class="eyebrow">Saint Benedict Hall · Fountain station</p><h1>Maintenance</h1><p class="maintenance-subtitle">Filter register and service history</p></div>
+      <div class="maintenance-header-actions">
+        <button class="maintenance-header-action" type="button" data-open-service {% if not filters %}disabled{% endif %}><i class="fa-solid fa-plus"></i>Record service</button>
+      </div>
     </header>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, message in messages %}<div class="flash-message {{ category }}"><i class="fa-solid {{ 'fa-circle-check' if category == 'success' else 'fa-circle-exclamation' }}"></i>{{ message }}</div>{% endfor %}
     {% endwith %}
 
-    <section class="maintenance-summary">
-      <article><span class="summary-icon"><i class="fa-solid fa-filter"></i></span><div><span>Registered filters</span><strong>{{ filters|length }}</strong></div></article>
-      <article><span class="summary-icon"><i class="fa-solid fa-toolbox"></i></span><div><span>Service records</span><strong>{{ records|length }}</strong></div></article>
-      <article><span class="summary-icon"><i class="fa-solid fa-calendar-check"></i></span><div><span>Latest service</span><strong>{% if records %}{{ records[0].event_date.strftime('%d %b %Y') }}{% else %}Not recorded{% endif %}</strong></div></article>
+    {% set active_filters = filters|selectattr('status', 'equalto', 'active')|list %}
+    {% set warning_count = namespace(value=0) %}
+    {% set critical_count = namespace(value=0) %}
+    {% for filter in active_filters %}
+      {% set assessment = assessments_by_filter.get(filter.id) %}
+      {% if assessment and assessment.condition == 'Warning' %}{% set warning_count.value = warning_count.value + 1 %}{% endif %}
+      {% if assessment and assessment.condition == 'Critical' %}{% set critical_count.value = critical_count.value + 1 %}{% endif %}
+    {% endfor %}
+    {% set replaced_filters = filters|selectattr('status', 'equalto', 'replaced')|list %}
+    <section class="maintenance-overview" aria-label="Maintenance overview">
+      <article class="overview-card">
+        <span class="overview-icon active"><i class="fa-solid fa-filter"></i></span>
+        <div><span>Active filters</span><strong>{{ active_filters|length }}</strong></div>
+        <small>{{ 'In service' if active_filters else 'None installed' }}</small>
+      </article>
+      <article class="overview-card">
+        <span class="overview-icon"><i class="fa-solid fa-triangle-exclamation"></i></span>
+        <div><span>Review advised</span><strong>{{ warning_count.value }}</strong></div>
+        <small>Warning condition</small>
+      </article>
+      <article class="overview-card">
+        <span class="overview-icon critical"><i class="fa-solid fa-circle-exclamation"></i></span>
+        <div><span>Critical condition</span><strong>{{ critical_count.value }}</strong></div>
+        <small>Check the station promptly</small>
+      </article>
+      <article class="overview-card">
+        <span class="overview-icon"><i class="fa-solid fa-clock-rotate-left"></i></span>
+        <div><span>Filters replaced</span><strong>{{ replaced_filters|length }}</strong></div>
+        <small>In the filter register</small>
+      </article>
     </section>
 
-    <section class="maintenance-grid">
+    <p class="maintenance-policy-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Replacement dates are not estimated; review status follows the latest sensor assessment.</p>
+
+    <section class="maintenance-sections" aria-label="Maintenance records">
       <article class="maintenance-card filter-registration">
-        <header><div><p class="eyebrow">Device filter</p><h2>Register filter</h2></div><i class="fa-solid fa-filter"></i></header>
-        <form method="post" class="maintenance-form filter-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <input type="hidden" name="form_action" value="register_filter">
-          <div class="field"><label for="filter_type">Filter type</label><input id="filter_type" name="filter_type" required placeholder="Post-filtration cartridge"></div>
-          <div class="field"><label for="installed_at">Installation date</label><input id="installed_at" name="installed_at" type="date" required></div>
-          <div class="form-actions"><button class="maintenance-action primary-action" type="submit"><i class="fa-solid fa-plus"></i>Register filter</button></div>
-        </form>
-      </article>
-
-      <article class="maintenance-card service-registration">
-        <header><div><p class="eyebrow">Maintenance activity</p><h2>Record service</h2></div><i class="fa-solid fa-screwdriver-wrench"></i></header>
-        <form method="post" class="maintenance-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <input type="hidden" name="form_action" value="service">
-          <div class="service-fields">
-            <div class="field"><label for="filter_id">Filter</label><select id="filter_id" name="filter_id" required><option value="">Select filter</option>{% for filter in filters %}<option value="{{ filter.id }}">{{ filter.filter_type }} — {{ filter.status|title }}</option>{% endfor %}</select></div>
-            <div class="field"><label for="action">Action</label><select id="action" name="action" required><option value="Inspection">Inspection</option><option value="Service">Service</option><option value="Replaced">Replaced</option><option value="Installed">Installed</option></select></div>
-            <div class="field"><label for="event_date">Service date</label><input id="event_date" name="event_date" type="date" required></div>
-          </div>
-          <div class="field notes-field"><label for="notes">Notes</label><textarea id="notes" name="notes" rows="3" placeholder="Work performed or observed condition"></textarea></div>
-          <div class="service-actions"><button class="maintenance-action secondary-action" id="save-service" type="submit" disabled><i class="fa-solid fa-floppy-disk"></i>Save record</button></div>
-        </form>
-      </article>
-    </section>
-
-    <section class="maintenance-lists">
-      <article class="maintenance-card table-card">
-        <header><div><p class="eyebrow">Installed equipment</p><h2>Filters</h2></div></header>
+        <header class="section-header">
+          <div><span class="card-kicker">Equipment</span><h2>Filter register</h2><p>Installed filters and their latest condition.</p></div>
+          <span class="section-count">{{ filters|length }} total</span>
+        </header>
         {% if filters %}
-        <div class="maintenance-table-wrap"><table class="maintenance-table"><thead><tr><th>Filter</th><th>Installed</th><th>Status</th></tr></thead><tbody>{% for filter in filters %}<tr><td><strong>{{ filter.filter_type }}</strong></td><td>{{ filter.installed_at.strftime('%d %b %Y') }}</td><td><span class="record-status {{ filter.status }}">{{ filter.status|title }}</span></td></tr>{% endfor %}</tbody></table></div>
-        {% else %}<div class="maintenance-empty"><i class="fa-solid fa-filter-circle-xmark"></i><strong>No filters registered</strong><span>Register the fountain filter to begin maintenance records.</span></div>{% endif %}
+        <div class="maintenance-table-wrap">
+          <table class="maintenance-table filter-table">
+            <thead><tr><th>Filter type</th><th>Installed</th><th>Estimated replacement</th><th>Condition</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+              {% for filter in filters %}
+              {% set assessment = assessments_by_filter.get(filter.id) %}
+              <tr>
+                <td><strong>{{ filter.filter_type }}</strong></td>
+                <td>{{ filter.installed_at.strftime('%d %b %Y') }}</td>
+                <td><span class="not-estimated">Not estimated</span></td>
+                <td>
+                  {% if assessment %}<span class="record-status condition-{{ assessment.condition|lower }}">{{ assessment.condition }}</span>
+                  {% else %}<span class="record-status unknown">No assessment</span>{% endif %}
+                </td>
+                <td><span class="record-status {{ filter.status }}">{{ filter.status|title }}</span></td>
+                <td><button class="table-action" type="button" data-view-filter
+                    data-filter-type="{{ filter.filter_type }}"
+                    data-installed="{{ filter.installed_at.strftime('%d %b %Y') }}"
+                    data-replaced="{{ filter.replaced_at.strftime('%d %b %Y') if filter.replaced_at else 'Not recorded' }}"
+                    data-status="{{ filter.status|title }}"
+                    data-condition="{{ assessment.condition if assessment else 'No assessment' }}"
+                    data-assessed="{{ assessment.timestamp.strftime('%d %b %Y %H:%M') if assessment else 'Not available' }}"
+                    data-summary="{{ assessment.trend_summary if assessment else 'No condition assessment is available for this filter.' }}"
+                    aria-label="View {{ filter.filter_type }} details">View</button></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="maintenance-empty"><i class="fa-solid fa-filter-circle-xmark"></i><strong>No filters yet</strong><span>Register an installed filter to start tracking equipment.</span></div>
+        {% endif %}
+        <details class="register-filter-details" {% if request.method == 'POST' and request.form.get('form_action') == 'register_filter' %}open{% endif %}>
+          <summary aria-controls="register-filter-form">
+            <span class="register-filter-icon"><i class="fa-solid fa-plus" aria-hidden="true"></i></span>
+            <span class="register-filter-copy"><strong>Register installed filter</strong><small>Add a cartridge to the station filter register.</small></span>
+            <i class="register-filter-chevron fa-solid fa-chevron-down" aria-hidden="true"></i>
+          </summary>
+          <form id="register-filter-form" method="post" class="maintenance-form filter-form">
+            <div class="filter-form-heading"><strong>Filter information</strong><span>Enter the type and installation date shown on the cartridge record.</span></div>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="form_action" value="register_filter">
+            <div class="field"><label for="filter_type">Filter type</label><input id="filter_type" name="filter_type" required value="{{ request.form.get('filter_type', '') if request.method == 'POST' and request.form.get('form_action') == 'register_filter' else '' }}" placeholder="e.g. Carbon block cartridge"></div>
+            <div class="field"><label for="installed_at">Date installed</label><input id="installed_at" name="installed_at" type="date" required value="{{ request.form.get('installed_at', '') if request.method == 'POST' and request.form.get('form_action') == 'register_filter' else '' }}"></div>
+            {% if active_filters %}<p class="form-notice"><i class="fa-solid fa-circle-info"></i>Registering a new filter will mark the current active filter as replaced.</p>{% endif %}
+            <div class="form-actions"><button class="maintenance-action primary-action" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i><span data-submit-label>Add filter</span></button></div>
+          </form>
+        </details>
       </article>
 
       <article class="maintenance-card table-card">
-        <header><div><p class="eyebrow">Recorded activity</p><h2>Service history</h2></div></header>
+        <header class="section-header">
+          <div><span class="card-kicker">Work log</span><h2>Service history</h2><p>Maintenance actions recorded for the station.</p></div>
+          <span class="section-count">{{ records|length }} {{ 'record' if records|length == 1 else 'records' }}</span>
+        </header>
         {% if records %}
-        <div class="maintenance-table-wrap"><table class="maintenance-table"><thead><tr><th>Date</th><th>Action</th><th>Notes</th></tr></thead><tbody>{% for record in records %}<tr><td>{{ record.event_date.strftime('%d %b %Y') }}</td><td><strong>{{ record.action }}</strong></td><td>{{ record.notes or '—' }}</td></tr>{% endfor %}</tbody></table></div>
-        {% else %}<div class="maintenance-empty"><i class="fa-solid fa-clipboard"></i><strong>No service records</strong><span>Approved service entries will appear here.</span></div>{% endif %}
+        <div class="maintenance-table-wrap service-table-wrap">
+          <table class="maintenance-table service-table">
+            <thead><tr><th>Date</th><th>Filter</th><th>Work performed</th><th>Recorded by</th><th>Notes</th></tr></thead>
+            <tbody>
+              {% for record in records %}
+              <tr>
+                <td>{{ record.event_date.strftime('%d %b %Y') }}</td>
+                <td><strong>{{ filters_by_id[record.filter_id].filter_type if record.filter_id in filters_by_id else 'Unknown filter' }}</strong></td>
+                <td>{{ record.action }}</td>
+                <td>{{ users_by_id[record.recorded_by].username if record.recorded_by in users_by_id else '—' }}</td>
+                <td>{{ record.notes or '—' }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="maintenance-empty"><i class="fa-solid fa-clipboard-list"></i><strong>No service recorded</strong><span>Use “Record service” to log completed maintenance.</span></div>
+        {% endif %}
       </article>
     </section>
   </main>
 </div>
+
+<dialog class="maintenance-dialog" id="service-dialog" aria-labelledby="service-dialog-title" data-reopen="{{ 'true' if request.method == 'POST' and request.form.get('form_action') == 'service' else 'false' }}">
+  <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close service form"><i class="fa-solid fa-xmark"></i></button></form>
+  <header class="dialog-header"><span class="card-kicker">Work log</span><h2 id="service-dialog-title">Record service</h2><p>Log an inspection, repair, or filter change.</p></header>
+  <form method="post" class="maintenance-form service-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="form_action" value="service">
+    <div class="field"><label for="filter_id">Filter</label><select id="filter_id" name="filter_id" required><option value="">Select filter</option>{% for filter in filters %}<option value="{{ filter.id }}" {% if request.method == 'POST' and request.form.get('filter_id') == filter.id|string %}selected{% endif %}>{{ filter.filter_type }} · {{ filter.status|title }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="action">Work performed</label><select id="action" name="action" required>{% for action in ('Inspection', 'Service', 'Replaced', 'Installed') %}<option value="{{ action }}" {% if request.method == 'POST' and request.form.get('action') == action %}selected{% endif %}>{{ 'Filter replaced' if action == 'Replaced' else 'Filter installed' if action == 'Installed' else action }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="event_date">Service date</label><input id="event_date" name="event_date" type="date" required value="{{ request.form.get('event_date', '') if request.method == 'POST' else '' }}"></div>
+    <div class="field"><label for="notes">Notes <span class="optional-label">Optional</span></label><textarea id="notes" name="notes" rows="3" placeholder="Parts changed or work completed">{{ request.form.get('notes', '') if request.method == 'POST' else '' }}</textarea></div>
+    <div class="dialog-actions"><button class="maintenance-action cancel-action" type="button" data-close-dialog>Cancel</button><button class="maintenance-action primary-action" id="save-service" type="submit" disabled><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span data-submit-label>Save record</span></button></div>
+  </form>
+</dialog>
+
+<dialog class="maintenance-dialog filter-detail-dialog" id="filter-detail-dialog" aria-labelledby="filter-detail-title">
+  <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close filter details"><i class="fa-solid fa-xmark"></i></button></form>
+  <header class="dialog-header"><span class="card-kicker">Filter details</span><h2 id="filter-detail-title" data-detail-type></h2></header>
+  <dl class="filter-detail-list">
+    <div><dt>Installed</dt><dd data-detail-installed></dd></div>
+    <div><dt>Replaced</dt><dd data-detail-replaced></dd></div>
+    <div><dt>Current condition</dt><dd data-detail-condition></dd></div>
+    <div><dt>Status</dt><dd data-detail-status></dd></div>
+    <div><dt>Last assessed</dt><dd data-detail-assessed></dd></div>
+  </dl>
+  <p class="filter-detail-summary" data-detail-summary></p>
+</dialog>
 {% endblock %}
-{% block scripts %}<script type="module" src="{{ url_for('static', filename='js/maintenance.js') }}"></script>{% endblock %}

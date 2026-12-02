@@ -1,0 +1,124 @@
+{
+  "planHash": "0b6f8508242462c2560f73a892b14742edebe0b8cd4d55a8649b83ea6fa77029",
+  "phase": "standalone",
+  "recordedAtUtc": "2026-12-02T13:16:28.6673697Z",
+  "retryCount": 0,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 0,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "frontend-build",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E build\r\n\u003E tsc --project src/frontend/tsconfig.json\r\n\r\n",
+        "durationMs": 1981
+      },
+      {
+        "name": "frontend-typecheck",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E typecheck\r\n\u003E tsc --project src/frontend/tsconfig.json --noEmit\r\n\r\n",
+        "durationMs": 2021
+      },
+      {
+        "name": "tests-pass",
+        "kind": "process",
+        "verificationMethod": "test-results",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E test\r\n\u003E python -m pytest -q\r\n\r\n.......................................                                  [100%]\r\n39 passed in 7.46s\r\n",
+        "durationMs": 9300,
+        "testResults": {
+          "testFramework": "unknown",
+          "runnerDetectedFrom": "none",
+          "testsTotal": 0,
+          "testsPassed": 0,
+          "testsFailed": 0,
+          "testsSkipped": 0,
+          "parseFailed": true
+        }
+      },
+      {
+        "name": "login-page-serves",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\n\u003Chtml lang=\u0022en\u0022\u003E\n\u003Chead\u003E\n  \u003Cmeta charset=\u0022utf-8\u0022\u003E\n  \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1\u0022\u003E\n  \u003Ctitle\u003ESign in | AquaGuard\u003C/title\u003E\n  \u003Clink href=\u0022https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css\u0022 rel=\u0022stylesheet\u0022\u003E\n  \u003Clink href=\u0022/static/css/app.css?v=9\u0022 rel=\u0022stylesheet\u0022\u003E\n  \n\u003C/head\u003E\n\u003Cbody\u003E\n  \u003Ca class=\u0022skip-link\u0022 href=\u0022#main-content\u0022\u003ESkip to content\u003C/a\u003E\n  \n\u003Cmain class=\u0022login-shell\u0022\u003E\n  \u003Csection class=\u0022login-panel\u0022\u003E\n    \u003Cdiv class=\u0022brand-lockup\u0022\u003E\n      \u003Cimg src=\u0022/static/images/aquaguard-mark.png\u0022 alt=\u0022AquaGuard\u0022\u003E\n      \u003Cdiv\u003E\u003Cstrong\u003EAquaGuard\u003C/strong\u003E\u003C/div\u003E\n    \u003C/div\u003E\n    \u003Cdiv class=\u0022login-copy\u0022\u003E\n      \u003Cp class=\u0022eyebrow\u0022\u003EStaff access\u003C/p\u003E\n      \u003Ch1\u003EWelcome back\u003C/h1\u003E\n    \u003C/div\u003E\n    \n      \n    \n    \u003Cform method=\u0022post\u0022 class=\u0022login-form\u0022\u003E\n      \u003Cinput type=\u0022hidden\u0022 name=\u0022csrf_token\u0022 value=\u0022Ijg5NTQ1NWUxZjgwZWIwNjg3NDM0ZjliODM0OTQxZmZmNDIxMDFiMjIi.axAaLA.KO9MMZ9qghlQ5BVOm0kXSV73FXM\u0022\u003E\n      \u003Clabel for=\u0022username\u0022\u003EUsername\u003C/label\u003E\n      \u003Cdiv class=\u0022input-shell\u0022\u003E\u003Ci class=\u0022fa-regular fa-user\u0022\u003E\u003C/i\u003E\u003Cinput id=\u0022username\u0022 name=\u0022username\u0022 autocomplete=\u0022username\u0022 required\u003E\u003C/div\u003E\n      \u003Clabel for=\u0022password\u0022\u003EPassword\u003C/label\u003E\n      \u003Cdiv class=\u0022input-shell\u0022\u003E\u003Ci class=\u0022fa-solid fa-lock\u0022\u003E\u003C/i\u003E\u003Cinput id=\u0022password\u0022 name=\u0022password\u0022 type=\u0022password\u0022 autocomplete=\u0022current-password\u0022 required\u003E\u003C/div\u003E\n      \u003Cbutton class=\u0022btn-signin\u0022 type=\u0022submit\u0022\u003ESign in \u003Ci class=\u0022fa-solid fa-arrow-right\u0022\u003E\u003C/i\u003E\u003C/button\u003E\n    \u003C/form\u003E\n  \u003C/section\u003E\n  \u003Caside class=\u0022login-visual\u0022\u003E\n    \u003Cimg src=\u0022/static/images/aquaguard-symbol.png\u0022 alt=\u0022\u0022\u003E\n    \u003Cdiv\u003E\u003Cspan\u003ESaint Benedict Hall \u00B7 Fountain station\u003C/span\u003E\u003C/div\u003E\n  \u003C/aside\u003E\n\u003C/main\u003E\n\n  \n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/navigation.js\u0022\u003E\u003C/script\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/dashboard.js\u0022\u003E\u003C/script\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/readings.js?v=1\u0022\u003E\u003C/script\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/maintenance.js?v=2\u0022\u003E\u003C/script\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/admin_users.js?v=2\u0022\u003E\u003C/script\u003E\n\u003C/body\u003E\n\u003C/html\u003E",
+        "durationMs": 389
+      }
+    ],
+    "executions": [
+      {
+        "source": "frontend-build",
+        "resolvedExecutable": "D:\\Coding\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "build"
+        ],
+        "cwd": "D:\\Coding\\Team-Projects\\AquaGuard System",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "frontend-typecheck",
+        "resolvedExecutable": "D:\\Coding\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "typecheck"
+        ],
+        "cwd": "D:\\Coding\\Team-Projects\\AquaGuard System",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "tests-pass",
+        "resolvedExecutable": "D:\\Coding\\nodejs\\npm.CMD",
+        "args": [
+          "test"
+        ],
+        "cwd": "D:\\Coding\\Team-Projects\\AquaGuard System",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "login-page-serves",
+        "resolvedExecutable": "C:\\Users\\xyuku\\AppData\\Local\\Python\\bin\\python.EXE",
+        "args": [
+          "run.py"
+        ],
+        "cwd": "D:\\Coding\\Team-Projects\\AquaGuard System",
+        "env": {
+          "SECRET_KEY": "\u003Credacted\u003E",
+          "DATABASE_URL": "sqlite:///:memory:",
+          "PROTOTYPE_MODE": "false"
+        },
+        "prependPath": [],
+        "platform": "win32"
+      }
+    ]
+  }
+}

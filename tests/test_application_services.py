@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 
@@ -35,6 +36,105 @@ def test_account_service_creates_accounts_and_rejects_duplicate_username(app_con
     assert service.list_accounts() == [account]
     with pytest.raises(ValueError, match='already exists'):
         service.create_account('test-admin', 'another-long-password', 'admin')
+
+
+def test_account_service_deletes_unreferenced_account_and_protects_self(app_context):
+    service = AccountManagementService(db.session, User)
+    administrator = service.create_account('test-admin', 'long-enough-password', 'admin')
+    staff = service.create_account('test-staff', 'long-enough-password', 'maintenance')
+
+    deleted = service.delete_account(staff.id, administrator.id)
+
+    assert deleted.username == 'test-staff'
+    assert User.query.get(staff.id) is None
+    with pytest.raises(ValueError, match='own account'):
+        service.delete_account(administrator.id, administrator.id)
+
+
+def test_account_service_preserves_accounts_referenced_by_audit_history(app_context):
+    service = AccountManagementService(db.session, User)
+    administrator = service.create_account('test-admin', 'long-enough-password', 'admin')
+    staff = service.create_account('test-staff', 'long-enough-password', 'maintenance')
+    device = Device(name='test', location='test', api_token_hash='unused')
+    db.session.add(device)
+    db.session.flush()
+    filter_record = MaintenanceService(db.session).register_filter(
+        device.id, 'Test cartridge', datetime.now(timezone.utc),
+    )
+    MaintenanceService(db.session).record_service(
+        filter_record.id, 'Inspection', datetime.now(timezone.utc),
+        'Tested', recorded_by=staff.id,
+    )
+
+    with pytest.raises(ValueError, match='audit history'):
+        service.delete_account(staff.id, administrator.id)
+    assert User.query.get(staff.id) is not None
+
+
+def test_account_service_cannot_delete_the_last_super_administrator(app_context):
+    service = AccountManagementService(db.session, User)
+    super_admin = User(username='only-root', role='super_admin')
+    super_admin.set_password('long-enough-password')
+    administrator = service.create_account('test-admin', 'long-enough-password', 'admin')
+    db.session.add(super_admin)
+    db.session.commit()
+
+    with pytest.raises(ValueError, match='last super administrator'):
+        service.delete_account(super_admin.id, administrator.id)
+    assert User.query.get(super_admin.id) is not None
+
+
+def test_account_service_updates_role_status_and_requires_temporary_password_change(app_context):
+    service = AccountManagementService(db.session, User)
+    administrator = service.create_account('test-admin', 'long-enough-password', 'admin')
+    staff = service.create_account(
+        'test-staff', 'temporary-password', 'maintenance', must_change_password=True,
+    )
+
+    updated = service.update_role(staff.id, 'admin', administrator.id)
+    assert updated.role == 'admin'
+    assert updated.must_change_password is True
+
+    updated = service.set_account_active(staff.id, False, administrator.id)
+    assert updated.is_active is False
+    with pytest.raises(ValueError, match='own account'):
+        service.set_account_active(administrator.id, False, administrator.id)
+
+    service.set_account_active(staff.id, True, administrator.id)
+    service.reset_password(staff.id, 'another-temporary-password', administrator.id)
+    assert User.query.get(staff.id).must_change_password is True
+    service.change_password(staff.id, 'a-new-permanent-password', 'a-new-permanent-password')
+    assert User.query.get(staff.id).must_change_password is False
+
+
+def test_local_sqlite_applies_account_access_migration_to_existing_schema(tmp_path):
+    import sqlite3
+
+    database_path = tmp_path / 'existing-aquaguard.db'
+    connection = sqlite3.connect(database_path)
+    migration = Path(__file__).resolve().parents[1] / 'migrations' / '0001_initial.sql'
+    connection.executescript(migration.read_text(encoding='utf-8'))
+    connection.close()
+
+    class ExistingDatabaseConfig:
+        SECRET_KEY = 'existing-database-test-secret'
+        DATABASE_URL = f'sqlite:///{database_path.as_posix()}'
+        PROTOTYPE_MODE = False
+
+        @classmethod
+        def validate(cls):
+            pass
+
+    app = create_app(ExistingDatabaseConfig)
+    with app.app_context():
+        account = User(username='existing-user', role='admin')
+        account.set_password('long-enough-password')
+        db.session.add(account)
+        db.session.commit()
+        persisted = User.query.get(account.id)
+
+    assert persisted.is_active is True
+    assert persisted.must_change_password is False
 
 
 def test_maintenance_service_replaces_previous_active_filter(app_context):

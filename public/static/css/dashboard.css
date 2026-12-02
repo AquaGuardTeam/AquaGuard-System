@@ -1,0 +1,224 @@
+.dashboard-shell .page-title {
+  min-width: 0;
+}
+
+.dashboard-shell .topbar {
+  min-height: 0;
+  margin-bottom: 14px;
+}
+
+.dashboard-shell .status-strip {
+  grid-template-columns: 44px minmax(150px, 1fr) 190px;
+  min-height: 72px;
+  margin-bottom: 18px;
+}
+
+.dashboard-shell .status-time {
+  gap: 3px;
+}
+
+.dashboard-shell .period-label {
+  align-self: center;
+  color: #667681;
+  font-size: 12px;
+}
+
+.dashboard-shell .metric-grid {
+  gap: 14px;
+}
+
+.dashboard-shell .metric-card {
+  min-height: 106px;
+  padding: 13px 15px;
+}
+
+.dashboard-shell .metric-value {
+  margin: 9px 0 0;
+  font-size: 25px;
+  font-weight: 600;
+}
+
+.dashboard-shell .metric-card,
+.dashboard-shell .operation-card,
+.dashboard-shell .panel {
+  transition: none;
+}
+
+.dashboard-shell .metric-head {
+  min-height: 32px;
+  color: #52636e;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.dashboard-shell .metric-icon {
+  width: 34px;
+  height: 34px;
+  flex-basis: 34px;
+  border-radius: 7px;
+  background: #f2e9eb;
+  color: #751f2b;
+}
+
+.dashboard-shell .metric-icon.turbidity {
+  background: #eaf2ef;
+  color: #397c70;
+}
+
+.dashboard-shell .metric-foot {
+  min-height: 16px;
+}
+
+.dashboard-shell .equipment-heading {
+  margin-top: 18px;
+}
+
+.dashboard-shell .operational-grid {
+  margin: 0 0 12px;
+}
+
+.dashboard-shell .operation-card {
+  min-height: 82px;
+  padding: 12px 14px;
+}
+
+.dashboard-shell .content-grid {
+  grid-template-columns: minmax(0, 1.6fr) minmax(270px, .8fr);
+  margin-top: 0;
+}
+
+.dashboard-shell .chart-panel,
+.dashboard-shell .alerts-panel {
+  min-height: 260px;
+}
+
+.dashboard-shell .chart-wrap {
+  height: 190px;
+}
+
+.dashboard-shell .legend {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+.dashboard-shell .legend .tds {
+  background: #751f2b;
+}
+
+.dashboard-shell .legend .turb {
+  background: #4b9b89;
+}
+
+.dashboard-shell .chart-empty strong,
+.dashboard-shell .empty-state strong {
+  font-size: 14px;
+}
+
+.dashboard-shell .chart-empty span,
+.dashboard-shell .empty-state span {
+  font-size: 12px;
+}
+
+.dashboard-shell .safety-note {
+  min-height: 38px;
+  margin-top: 10px;
+}
+
+@media (max-width: 960px) {
+  .dashboard-shell .status-strip {
+    grid-template-columns: 42px minmax(0, 1fr);
+  }
+
+  .dashboard-shell .status-time {
+    display: none;
+  }
+
+  .dashboard-shell .content-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .dashboard-shell .status-strip {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+
+  .dashboard-shell .metric-grid,
+  .dashboard-shell .operational-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .dashboard-shell .metric-card,
+  .dashboard-shell .operation-card {
+    min-width: 0;
+  }
+
+  .dashboard-shell .metric-card:last-child,
+  .dashboard-shell .operation-card:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .dashboard-shell .metric-card {
+    min-height: 96px;
+    padding: 11px 12px;
+  }
+
+  .dashboard-shell .metric-head {
+    gap: 7px;
+  }
+
+  .dashboard-shell .metric-icon {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+  }
+
+  .dashboard-shell .metric-value {
+    margin-top: 7px;
+    font-size: 23px;
+  }
+
+  .dashboard-shell .operation-card {
+    min-height: 78px;
+    padding: 10px 12px;
+  }
+
+  .dashboard-shell .equipment-heading {
+    margin-top: 14px;
+  }
+
+  .dashboard-shell .chart-panel,
+  .dashboard-shell .alerts-panel {
+    min-height: 0;
+  }
+
+  .dashboard-shell .empty-state {
+    min-height: 145px;
+  }
+}
+
+@media (max-width: 760px) {
+  .dashboard-shell .sidebar {
+    height: calc(68px + env(safe-area-inset-bottom));
+  }
+
+  .dashboard-shell .sidebar nav {
+    width: auto;
+  }
+
+  .dashboard-shell .sidebar nav span {
+    display: block;
+  }
+
+  .dashboard-shell .sidebar-user {
+    display: grid;
+  }
+
+  .dashboard-shell .chart-wrap {
+    height: 185px;
+  }
+}

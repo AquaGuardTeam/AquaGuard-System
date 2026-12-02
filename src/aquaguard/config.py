@@ -9,6 +9,7 @@ class Config:
     SUPER_ADMIN_USERNAME = os.getenv('SUPER_ADMIN_USERNAME')
     SUPER_ADMIN_PASSWORD = os.getenv('SUPER_ADMIN_PASSWORD')
     PROTOTYPE_MODE = os.getenv('PROTOTYPE_MODE', 'true').lower() == 'true'
+    SIMULATE_SENSOR_READINGS = os.getenv('SIMULATE_SENSOR_READINGS', 'true').lower() == 'true'
     MOVING_AVERAGE_WINDOW = int(os.getenv('MOVING_AVERAGE_WINDOW', '5'))
     MAX_CONTENT_LENGTH = int(os.getenv('MAX_CONTENT_LENGTH', '16384'))
     SESSION_COOKIE_HTTPONLY = True

@@ -6,14 +6,36 @@ def test_compiled_frontend_assets_are_served():
 
     for asset in (
         '/static/css/app.css',
+        '/static/css/dashboard.css',
         '/static/css/kiosk.css',
         '/static/css/maintenance.css',
+        '/static/css/admin_users.css',
         '/static/js/dashboard.js',
+        '/static/js/readings.js',
         '/static/js/kiosk.js',
         '/static/js/maintenance.js',
+        '/static/js/admin_users.js',
+        '/static/js/navigation.js',
     ):
         response = client.get(asset)
         assert response.status_code == 200, asset
+
+
+def test_static_assets_do_not_load_authenticated_user(monkeypatch):
+    app = create_app()
+
+    def fail_if_user_loads(_user_id):
+        raise AssertionError('Static asset requests must not load the current user.')
+
+    monkeypatch.setattr(app.login_manager, '_user_callback', fail_if_user_loads)
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session['_user_id'] = '1'
+        session['_fresh'] = True
+
+    response = client.get('/static/js/admin_users.js')
+
+    assert response.status_code == 200
 
 
 def test_kiosk_loads_its_compiled_module():
@@ -21,3 +43,206 @@ def test_kiosk_loads_its_compiled_module():
 
     assert response.status_code == 200
     assert b'/static/js/kiosk.js' in response.data
+
+
+def test_readings_page_loads_its_live_refresh_module():
+    from aquaguard.extensions import db
+    from aquaguard.models import User
+    from aquaguard.services import AccountManagementService
+
+    class ReadingsConfig:
+        SECRET_KEY = 'readings-test-secret'
+        DATABASE_URL = 'sqlite:///:memory:'
+
+        @classmethod
+        def validate(cls):
+            pass
+
+    app = create_app(ReadingsConfig)
+    with app.app_context():
+        account = AccountManagementService(db.session, User).create_account(
+            'readings-test', 'long-enough-password', 'admin',
+        )
+        account_id = account.id
+
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session['_user_id'] = str(account_id)
+        session['_fresh'] = True
+    response = client.get('/readings')
+
+    assert response.status_code == 200
+    assert b'/static/js/readings.js?v=1' in response.data
+
+
+def test_maintenance_page_shows_work_log_and_filter_state():
+    from aquaguard.extensions import db
+    from aquaguard.models import FilterAssessment, User
+    from aquaguard.services import AccountManagementService, MaintenanceService
+    from datetime import datetime, timezone
+
+    class MaintenanceConfig:
+        SECRET_KEY = 'maintenance-test-secret'
+        DATABASE_URL = 'sqlite:///:memory:'
+        WTF_CSRF_ENABLED = False
+
+        @classmethod
+        def validate(cls):
+            pass
+
+    app = create_app(MaintenanceConfig)
+    with app.app_context():
+        account = AccountManagementService(db.session, User).create_account(
+            'maintenance-test', 'long-enough-password', 'admin',
+        )
+        account_id = account.id
+        from aquaguard.models import Device
+        device = Device(name='test-fountain', location='Test Hall', api_token_hash='unused')
+        db.session.add(device)
+        db.session.flush()
+        filter_record = MaintenanceService(db.session).register_filter(
+            device.id, 'Carbon filter', datetime.now(timezone.utc),
+        )
+        MaintenanceService(db.session).record_service(
+            filter_record.id, 'Inspection', datetime.now(timezone.utc), 'Cartridge secure',
+            recorded_by=account_id,
+        )
+        db.session.add(FilterAssessment(
+            filter_id=filter_record.id,
+            timestamp=datetime.now(timezone.utc),
+            condition='Warning',
+            trend_summary='Turbidity trend needs review.',
+            rule_version='test',
+        ))
+        db.session.commit()
+
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session['_user_id'] = str(account_id)
+        session['_fresh'] = True
+    response = client.get('/maintenance')
+
+    assert response.status_code == 200
+    assert b'Active filters' in response.data
+    assert b'Record service' in response.data
+    assert b'id="service-dialog"' in response.data
+    assert b'data-open-service' in response.data
+    assert b'class="register-filter-details"' in response.data
+    assert b'data-submit-label>Add filter' in response.data
+    assert b'Review advised' in response.data
+    assert b'Not estimated' in response.data
+    assert b'Work performed' in response.data
+    assert b'Carbon filter' in response.data
+    assert b'maintenance-test' in response.data
+    assert b'Turbidity trend needs review.' in response.data
+
+    response = client.post('/maintenance', data={'form_action': 'service'})
+    assert response.status_code == 200
+    assert b'data-reopen="true"' in response.data
+    assert b'Complete the filter, action, and date fields.' in response.data
+
+
+def test_maintenance_filter_registration_preserves_errors_and_redirects_after_save():
+    from datetime import datetime, timezone
+
+    from aquaguard.extensions import db
+    from aquaguard.models import Device, Filter, User
+    from aquaguard.services import AccountManagementService
+
+    class MaintenanceConfig:
+        SECRET_KEY = 'maintenance-registration-test-secret'
+        DATABASE_URL = 'sqlite:///:memory:'
+        WTF_CSRF_ENABLED = False
+
+        @classmethod
+        def validate(cls):
+            pass
+
+    app = create_app(MaintenanceConfig)
+    with app.app_context():
+        account = AccountManagementService(db.session, User).create_account(
+            'registration-admin', 'long-enough-password', 'admin',
+        )
+        account_id = account.id
+        db.session.add(Device(name='registration-fountain', location='Test Hall', api_token_hash='unused'))
+        db.session.commit()
+
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session['_user_id'] = str(account_id)
+        session['_fresh'] = True
+
+    response = client.post('/maintenance', data={
+        'form_action': 'register_filter',
+        'filter_type': 'Carbon block cartridge',
+        'installed_at': 'invalid-date',
+    })
+    assert response.status_code == 200
+    assert b'class="register-filter-details" open' in response.data
+    assert b'value="Carbon block cartridge"' in response.data
+    assert b'Enter a valid installation date.' in response.data
+
+    response = client.post('/maintenance', data={
+        'form_action': 'register_filter',
+        'filter_type': 'Carbon block cartridge',
+        'installed_at': datetime.now(timezone.utc).date().isoformat(),
+    })
+    assert response.status_code == 302
+    assert response.headers['Location'] == '/maintenance'
+    response = client.get(response.headers['Location'])
+    assert response.status_code == 200
+    assert b'Filter registration saved.' in response.data
+    with app.app_context():
+        assert len(Filter.query.all()) == 1
+
+
+def test_accounts_page_confirms_and_deletes_staff_account():
+    from aquaguard.extensions import db
+    from aquaguard.models import User
+    from aquaguard.services import AccountManagementService
+
+    class AccountsConfig:
+        SECRET_KEY = 'accounts-test-secret'
+        DATABASE_URL = 'sqlite:///:memory:'
+        WTF_CSRF_ENABLED = False
+
+        @classmethod
+        def validate(cls):
+            pass
+
+    app = create_app(AccountsConfig)
+    with app.app_context():
+        super_admin = AccountManagementService(db.session, User).create_account(
+            'accounts-root', 'long-enough-password', 'super_admin',
+        )
+        staff = AccountManagementService(db.session, User).create_account(
+            'accounts-staff', 'long-enough-password', 'maintenance',
+        )
+        super_admin_id = super_admin.id
+        staff_id = staff.id
+
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session['_user_id'] = str(super_admin_id)
+        session['_fresh'] = True
+
+    response = client.get('/admin/users')
+    assert response.status_code == 200
+    assert b'Account directory' in response.data
+    assert b'Administrators' in response.data
+    assert b'Maintenance staff' in response.data
+    assert b'delete-account-dialog' in response.data
+    assert b'accounts-staff' in response.data
+    assert b'class="account-menu-trigger"' in response.data
+
+    response = client.post('/admin/users', data={
+        'form_action': 'delete_user',
+        'user_id': str(staff_id),
+    }, follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers['Location'] == '/admin/users'
+    response = client.get(response.headers['Location'])
+    assert response.status_code == 200
+    assert b'accounts-staff was deleted.' in response.data
+    with app.app_context():
+        assert User.query.get(staff_id) is None

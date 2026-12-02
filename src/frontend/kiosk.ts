@@ -87,6 +87,7 @@ class KioskController {
     return value === null || !Number.isFinite(value) ? '—' : value.toFixed(digits);
   }
 
+  // Update
   private updateStatus(data: KioskStatus): void {
     if (!this.statusPanel || !this.statusLabel || !this.statusIcon) return;
 
