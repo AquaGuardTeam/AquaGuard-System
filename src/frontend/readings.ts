@@ -26,7 +26,7 @@ class ReadingsController {
     if (this.refreshing || !this.tableBody) return;
     this.refreshing = true;
     try {
-      const response = await fetch('/api/readings/history?hours=24', { cache: 'no-store' });
+      const response = await fetch('/api/readings/history?hours=0', { cache: 'no-store' });
       if (response.redirected) {
         window.location.assign(response.url);
         return;

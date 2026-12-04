@@ -81,12 +81,14 @@ def login():
 def readings_page():
     if current_user.role not in ('super_admin', 'admin'):
         return redirect(url_for('web.maintenance_page'))
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
-    readings = (SensorReading.query.filter(SensorReading.timestamp >= cutoff)
-                .filter_by(validity_status='valid').order_by(SensorReading.timestamp.desc()).limit(200).all())
+    readings = (SensorReading.query
+                .filter_by(validity_status='valid')
+                .order_by(SensorReading.timestamp.desc())
+                .limit(200).all())
     device = Device.query.first()
     readings = readings_for_display(
         readings,
+        hours=0,
         limit=200,
         newest_first=True,
         device_id=device.id if device else None,

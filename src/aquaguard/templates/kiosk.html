@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}AquaGuard Fountain Status{% endblock %}
-{% block styles %}<link href="{{ url_for('static', filename='css/kiosk.css') }}?v=6" rel="stylesheet">{% endblock %}
+{% block styles %}<link href="{{ url_for('static', filename='css/kiosk.css') }}?v=12" rel="stylesheet">{% endblock %}
 {% block body %}
 <main class="kiosk-shell" id="main-content">
   <header class="kiosk-header"><div class="brand-lockup"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt="AquaGuard"><div><strong>AquaGuard</strong><span>{{ device.location if device else 'Fountain station' }}</span></div></div><time class="kiosk-clock" id="kiosk-clock" aria-label="Current time">--:--</time></header>
@@ -25,7 +25,7 @@
       <button type="button" id="stop-dispensing" class="stop-dispensing"><i class="fa-solid fa-stop"></i>Stop</button>
     </div>
   </div>
-  <p class="kiosk-notice"><i class="fa-solid fa-circle-info"></i> Sensor readings do not confirm that water is safe to drink.</p>
+  <p class="kiosk-notice"><i class="fa-solid fa-circle-info"></i> Water quality is monitored to help keep the fountain maintained.</p>
   </div>
 </main>
 {% endblock %}

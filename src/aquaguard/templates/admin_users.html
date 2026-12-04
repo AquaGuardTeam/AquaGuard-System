@@ -3,15 +3,16 @@
 {% block styles %}<link data-page-style href="{{ url_for('static', filename='css/admin_users.css') }}?v=5" rel="stylesheet">{% endblock %}
 {% block body %}
 <div class="app-shell accounts-page">
+  <header class="mobile-app-header"><a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt=""><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a><a class="mobile-header-logout" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i><span>Log out</span></a></header>
   <aside class="sidebar">
     <a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt="AquaGuard"><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a>
-    <nav aria-label="Main navigation"><a href="{{ url_for('web.dashboard') }}"><i class="fa-solid fa-chart-line"></i><span>Overview</span></a><a href="{{ url_for('web.readings_page') }}"><i class="fa-solid fa-droplet"></i><span>Readings</span></a><a href="{{ url_for('web.maintenance_page') }}"><i class="fa-solid fa-screwdriver-wrench"></i><span>Maintenance</span></a><a class="active" aria-current="page" href="{{ url_for('web.manage_users') }}"><i class="fa-solid fa-user-shield"></i><span>Accounts</span></a><a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span></a></nav>
+    <nav aria-label="Main navigation"><a href="{{ url_for('web.dashboard') }}"><i class="fa-solid fa-chart-line"></i><span>Overview</span></a><a href="{{ url_for('web.readings_page') }}"><i class="fa-solid fa-droplet"></i><span>Readings</span></a><a href="{{ url_for('web.maintenance_page') }}"><i class="fa-solid fa-screwdriver-wrench"></i><span>Maintenance</span></a><a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span></a><a class="active" aria-current="page" href="{{ url_for('web.manage_users') }}"><i class="fa-solid fa-user-shield"></i><span>Accounts</span></a></nav>
     <a class="sidebar-user" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><span class="avatar">{{ current_user.username[0]|upper }}</span><span><strong>{{ current_user.username }}</strong><small>{{ current_user.role|replace('_', ' ')|title }}</small></span><i class="fa-solid fa-arrow-right-from-bracket"></i></a>
   </aside>
 
   <main class="workspace inner-workspace accounts-workspace" id="main-content">
     <header class="accounts-header">
-      <div><p class="eyebrow">Access management</p><h1>Accounts</h1><p>Manage administrator and maintenance staff access.</p></div>
+      <div><p class="eyebrow">Saint Benedict Hall · Fountain station</p><h1>Accounts</h1><p>Manage administrator and maintenance staff access.</p></div>
       <button class="accounts-header-action" type="button" data-open-create><i class="fa-solid fa-user-plus"></i>Add account</button>
     </header>
 

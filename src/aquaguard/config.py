@@ -2,6 +2,7 @@ import os
 
 
 class Config:
+    TEMPLATES_AUTO_RELOAD = True
     SECRET_KEY = os.getenv('SECRET_KEY')
     DATABASE_URL = os.getenv('DATABASE_URL', 'sqlite:///aquaguard.db')
     D1_GATEWAY_URL = os.getenv('D1_GATEWAY_URL')

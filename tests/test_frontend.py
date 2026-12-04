@@ -75,6 +75,55 @@ def test_readings_page_loads_its_live_refresh_module():
     assert b'/static/js/readings.js?v=1' in response.data
 
 
+def test_readings_page_shows_records_older_than_24_hours():
+    from datetime import datetime, timedelta, timezone
+    from aquaguard.extensions import db
+    from aquaguard.models import Device, SensorReading, User
+    from aquaguard.services import AccountManagementService
+
+    class HistoricalReadingsConfig:
+        SECRET_KEY = 'historical-readings-test-secret'
+        DATABASE_URL = 'sqlite:///:memory:'
+
+        @classmethod
+        def validate(cls):
+            pass
+
+    app = create_app(HistoricalReadingsConfig)
+    with app.app_context():
+        account = AccountManagementService(db.session, User).create_account(
+            'historical-readings-test', 'long-enough-password', 'admin',
+        )
+        device = Device(name='test-fountain', location='Test Hall', api_token_hash='unused')
+        db.session.add(device)
+        db.session.flush()
+        db.session.add(SensorReading(
+            device_id=device.id,
+            timestamp=datetime.now(timezone.utc) - timedelta(days=3),
+            ph=7.25,
+            tds_ppm=42,
+            turbidity_ntu=1.2,
+            validity_status='valid',
+        ))
+        db.session.commit()
+        account_id = account.id
+
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session['_user_id'] = str(account_id)
+        session['_fresh'] = True
+
+    response = client.get('/readings')
+    history_response = client.get('/api/readings/history?hours=0')
+
+    assert response.status_code == 200
+    assert b'<td><strong>7.25</strong></td>' in response.data
+    assert b'id="reading-empty" hidden' in response.data
+    assert history_response.status_code == 200
+    assert len(history_response.get_json()) == 1
+    assert history_response.get_json()[0]['ph'] == 7.25
+
+
 def test_maintenance_page_shows_work_log_and_filter_state():
     from aquaguard.extensions import db
     from aquaguard.models import FilterAssessment, User
@@ -123,6 +172,7 @@ def test_maintenance_page_shows_work_log_and_filter_state():
     response = client.get('/maintenance')
 
     assert response.status_code == 200
+    assert b'/static/css/maintenance.css?v=15' in response.data
     assert b'Active filters' in response.data
     assert b'Record service' in response.data
     assert b'id="service-dialog"' in response.data

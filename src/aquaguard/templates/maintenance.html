@@ -1,16 +1,17 @@
 {% extends 'base.html' %}
 {% block title %}Maintenance | AquaGuard{% endblock %}
-{% block styles %}<link data-page-style href="{{ url_for('static', filename='css/maintenance.css') }}?v=7" rel="stylesheet">{% endblock %}
+{% block styles %}<link data-page-style href="{{ url_for('static', filename='css/maintenance.css') }}?v=15" rel="stylesheet">{% endblock %}
 {% block body %}
 <div class="app-shell maintenance-page">
+  <header class="mobile-app-header"><a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt=""><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a><a class="mobile-header-logout" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i><span>Log out</span></a></header>
   <aside class="sidebar">
     <a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt="AquaGuard"><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a>
     <nav aria-label="Main navigation">
       {% if current_user.role in ('super_admin', 'admin') %}<a href="{{ url_for('web.dashboard') }}"><i class="fa-solid fa-chart-line"></i><span>Overview</span></a>
       <a href="{{ url_for('web.readings_page') }}"><i class="fa-solid fa-droplet"></i><span>Readings</span></a>{% endif %}
       <a class="active" href="{{ url_for('web.maintenance_page') }}" aria-current="page"><i class="fa-solid fa-screwdriver-wrench"></i><span>Maintenance</span></a>
-      {% if current_user.is_super_admin %}<a href="{{ url_for('web.manage_users') }}"><i class="fa-solid fa-user-shield"></i><span>Accounts</span></a>{% endif %}
       {% if current_user.role in ('super_admin', 'admin') %}<a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span></a>{% endif %}
+      {% if current_user.is_super_admin %}<a href="{{ url_for('web.manage_users') }}"><i class="fa-solid fa-user-shield"></i><span>Accounts</span></a>{% endif %}
     </nav>
     <a class="sidebar-user" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><span class="avatar">{{ current_user.username[0]|upper }}</span><span><strong>{{ current_user.username }}</strong><small>{{ current_user.role|replace('_', ' ')|title }}</small></span><i class="fa-solid fa-arrow-right-from-bracket"></i></a>
   </aside>

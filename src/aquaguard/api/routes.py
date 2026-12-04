@@ -177,11 +177,13 @@ def latest_reading():
 def reading_history():
     device_id = request.args.get('device_id', type=int)
     hours = max(0, min(request.args.get('hours', 24, type=int), 24))
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
-    query = SensorReading.query.filter(SensorReading.timestamp >= cutoff)
+    query = SensorReading.query
+    if hours:
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
+        query = query.filter(SensorReading.timestamp >= cutoff)
     if device_id:
         query = query.filter_by(device_id=device_id)
-    readings = query.order_by(SensorReading.timestamp.asc()).limit(500).all()
+    readings = query.order_by(SensorReading.timestamp.desc()).limit(200).all()
     readings = readings_for_display(
         readings,
         hours=hours,

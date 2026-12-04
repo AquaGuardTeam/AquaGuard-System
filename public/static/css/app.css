@@ -109,6 +109,10 @@ p {
   background: var(--surface);
 }
 
+.mobile-app-header {
+  display: none;
+}
+
 .sidebar {
   position: sticky;
   top: 0;
@@ -635,6 +639,10 @@ p {
   padding: 22px;
   color: var(--muted);
   text-align: center;
+}
+
+.empty-state[hidden] {
+  display: none;
 }
 
 .chart-empty strong,
@@ -1269,6 +1277,66 @@ p {
 }
 
 @media (max-width: 760px) {
+  .app-shell .sidebar .sidebar-user {
+    display: none;
+  }
+
+  .mobile-app-header {
+    position: sticky;
+    top: 0;
+    z-index: 25;
+    display: flex;
+    min-height: 62px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 16px;
+    border-bottom: 1px solid #e0e5e8;
+    background: #fff;
+  }
+
+  .mobile-header-logout {
+    display: inline-flex;
+    min-height: 44px;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 0 12px;
+    border: 1px solid #d7b8bd;
+    border-radius: 7px;
+    background: #fff;
+    color: var(--maroon);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .mobile-header-logout:focus-visible {
+    outline: 3px solid rgb(117 31 43 / 25%);
+    outline-offset: 2px;
+  }
+
+  .mobile-app-header .brand-lockup {
+    gap: 10px;
+  }
+
+  .mobile-app-header .brand-lockup img {
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
+  }
+
+  .mobile-app-header .brand-lockup strong {
+    font-size: 15px;
+  }
+
+  .mobile-app-header .brand-lockup span {
+    display: block;
+    margin-top: 2px;
+    font-size: 10px;
+  }
+
   .sidebar {
     position: fixed;
     top: auto;

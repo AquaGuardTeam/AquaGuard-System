@@ -3,6 +3,7 @@
 {% block styles %}<link data-page-style href="{{ url_for('static', filename='css/dashboard.css') }}?v=5" rel="stylesheet">{% endblock %}
 {% block body %}
 <div class="app-shell dashboard-shell" data-refresh-url="{{ url_for('api.dashboard_data') }}">
+  <header class="mobile-app-header"><a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt=""><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a><a class="mobile-header-logout" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i><span>Log out</span></a></header>
   <aside class="sidebar">
     <a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}">
       <img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt="AquaGuard">
@@ -12,8 +13,8 @@
       <a class="active" href="{{ url_for('web.dashboard') }}" aria-current="page"><i class="fa-solid fa-chart-line"></i><span>Overview</span></a>
       <a href="{{ url_for('web.readings_page') }}"><i class="fa-solid fa-droplet"></i><span>Readings</span></a>
       {% if current_user.is_administrator %}<a href="{{ url_for('web.maintenance_page') }}"><i class="fa-solid fa-screwdriver-wrench"></i><span>Maintenance</span></a>{% endif %}
-      {% if current_user.is_super_admin %}<a href="{{ url_for('web.manage_users') }}"><i class="fa-solid fa-user-shield"></i><span>Accounts</span></a>{% endif %}
       <a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span></a>
+      {% if current_user.is_super_admin %}<a href="{{ url_for('web.manage_users') }}"><i class="fa-solid fa-user-shield"></i><span>Accounts</span></a>{% endif %}
     </nav>
     <a class="sidebar-user" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}">
       <span class="avatar">{{ current_user.username[0]|upper }}</span>
@@ -24,7 +25,7 @@
 
   <main class="workspace" id="main-content">
     <header class="topbar">
-      <div class="page-title"><h1>Water monitoring</h1></div>
+      <div class="page-title"><p class="eyebrow">Saint Benedict Hall · Fountain station</p><h1>Water monitoring</h1></div>
       <div class="topbar-actions">
         <span class="live-status {{ device_status }}" id="device-status"><i></i>Device {{ device_status|title }}</span>
       </div>
@@ -41,7 +42,7 @@
     <section class="metric-grid">
       <article class="metric-card"><div class="metric-head"><span class="metric-icon ph"><i class="fa-solid fa-vial"></i></span><span>pH</span></div><strong class="metric-value"><span data-reading-value="ph">{{ '%.2f'|format(reading.ph) if reading else '—' }}</span></strong></article>
       <article class="metric-card"><div class="metric-head"><span class="metric-icon tds"><i class="fa-solid fa-water"></i></span><span>TDS</span></div><strong class="metric-value"><span data-reading-value="tds_ppm">{{ '%.0f'|format(reading.tds_ppm) if reading else '—' }}</span> <small>ppm</small></strong></article>
-      <article class="metric-card"><div class="metric-head"><span class="metric-icon turbidity"><i class="fa-solid fa-droplet-slash"></i></span><span>Turbidity</span></div><strong class="metric-value"><span data-reading-value="turbidity_ntu">{{ '%.2f'|format(reading.turbidity_ntu) if reading else '—' }}</span> <small>NTU</small></strong></article>
+      <article class="metric-card"><div class="metric-head"><span class="metric-icon turbidity"><i class="fa-solid fa-droplet"></i></span><span>Turbidity</span></div><strong class="metric-value"><span data-reading-value="turbidity_ntu">{{ '%.2f'|format(reading.turbidity_ntu) if reading else '—' }}</span> <small>NTU</small></strong></article>
     </section>
 
     <section class="section-heading equipment-heading"><div><h2>Equipment</h2></div></section>
