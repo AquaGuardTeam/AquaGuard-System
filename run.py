@@ -1,3 +1,4 @@
+# Run the Flask development server only when this file is executed directly.
 import sys
 from pathlib import Path
 

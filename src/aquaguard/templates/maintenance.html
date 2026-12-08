@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}Maintenance | AquaGuard{% endblock %}
-{% block styles %}<link data-page-style href="{{ url_for('static', filename='css/maintenance.css') }}?v=15" rel="stylesheet">{% endblock %}
+{% block styles %}<link data-page-style href="{{ url_for('static', filename='css/maintenance.css') }}?v=21" rel="stylesheet">{% endblock %}
 {% block body %}
 <div class="app-shell maintenance-page">
   <header class="mobile-app-header"><a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt=""><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a><a class="mobile-header-logout" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i><span>Log out</span></a></header>
@@ -8,22 +8,28 @@
     <a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt="AquaGuard"><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a>
     <nav aria-label="Main navigation">
       {% if current_user.role in ('super_admin', 'admin') %}<a href="{{ url_for('web.dashboard') }}"><i class="fa-solid fa-chart-line"></i><span>Overview</span></a>
-      <a href="{{ url_for('web.readings_page') }}"><i class="fa-solid fa-droplet"></i><span>Readings</span></a>{% endif %}
+      <a href="{{ url_for('web.analytics_page') }}"><i class="fa-solid fa-chart-column"></i><span>Analytics</span></a>
+      <a href="{{ url_for('web.readings_page') }}"><i class="fa-solid fa-droplet"></i><span>Readings</span></a>
+      <a href="{{ url_for('web.dispensing_page') }}"><i class="fa-solid fa-glass-water"></i><span>Dispensing</span></a>{% endif %}
       <a class="active" href="{{ url_for('web.maintenance_page') }}" aria-current="page"><i class="fa-solid fa-screwdriver-wrench"></i><span>Maintenance</span></a>
-      {% if current_user.role in ('super_admin', 'admin') %}<a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span></a>{% endif %}
+      {% if current_user.role in ('super_admin', 'admin') %}<a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span>{% if unresolved_alert_count %}<span class="nav-alert-count" aria-label="{{ unresolved_alert_count }} unresolved alerts">{{ unresolved_alert_count }}</span>{% endif %}</a>{% endif %}
       {% if current_user.is_super_admin %}<a href="{{ url_for('web.manage_users') }}"><i class="fa-solid fa-user-shield"></i><span>Accounts</span></a>{% endif %}
     </nav>
     <a class="sidebar-user" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><span class="avatar">{{ current_user.username[0]|upper }}</span><span><strong>{{ current_user.username }}</strong><small>{{ current_user.role|replace('_', ' ')|title }}</small></span><i class="fa-solid fa-arrow-right-from-bracket"></i></a>
   </aside>
 
-  <main class="workspace maintenance-workspace" id="main-content">
+  <main class="workspace" id="main-content">
     <header class="maintenance-header">
-      <div><p class="eyebrow">Saint Benedict Hall · Fountain station</p><h1>Maintenance</h1><p class="maintenance-subtitle">Filter register and service history</p></div>
+      <div><p class="eyebrow">Filter register and service history</p><h1>Maintenance</h1></div>
       <div class="maintenance-header-actions">
+        <span class="live-status {{ global_device_status }}"><i></i>Device {{ global_device_status|title }}</span>
+        <span class="kiosk-state-badge {{ 'maintenance' if kiosk_maintenance_mode else 'active' }}" data-kiosk-state>Kiosk: {{ 'Maintenance Mode' if kiosk_maintenance_mode else 'Active' }}</span>
+        {% if current_user.role in ('super_admin', 'admin') %}<button class="maintenance-header-action kiosk-lock-action {{ 'is-locked' if device and device.kiosk_maintenance_mode else 'is-unlocked' }}" type="button" data-open-kiosk-maintenance data-enabled="{{ 'true' if device and device.kiosk_maintenance_mode else 'false' }}"><i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>{{ 'End kiosk maintenance' if device and device.kiosk_maintenance_mode else 'Kiosk maintenance' }}</button>{% endif %}
         <button class="maintenance-header-action" type="button" data-open-service {% if not filters %}disabled{% endif %}><i class="fa-solid fa-plus"></i>Record service</button>
       </div>
     </header>
 
+    <div data-maintenance-feedback aria-live="polite"></div>
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, message in messages %}<div class="flash-message {{ category }}"><i class="fa-solid {{ 'fa-circle-check' if category == 'success' else 'fa-circle-exclamation' }}"></i>{{ message }}</div>{% endfor %}
     {% endwith %}
@@ -37,61 +43,47 @@
       {% if assessment and assessment.condition == 'Critical' %}{% set critical_count.value = critical_count.value + 1 %}{% endif %}
     {% endfor %}
     {% set replaced_filters = filters|selectattr('status', 'equalto', 'replaced')|list %}
+    {# Summaries reflect active, replaced, and due filter state. #}
     <section class="maintenance-overview" aria-label="Maintenance overview">
-      <article class="overview-card">
-        <span class="overview-icon active"><i class="fa-solid fa-filter"></i></span>
-        <div><span>Active filters</span><strong>{{ active_filters|length }}</strong></div>
-        <small>{{ 'In service' if active_filters else 'None installed' }}</small>
-      </article>
-      <article class="overview-card">
-        <span class="overview-icon"><i class="fa-solid fa-triangle-exclamation"></i></span>
-        <div><span>Review advised</span><strong>{{ warning_count.value }}</strong></div>
-        <small>Warning condition</small>
-      </article>
-      <article class="overview-card">
-        <span class="overview-icon critical"><i class="fa-solid fa-circle-exclamation"></i></span>
-        <div><span>Critical condition</span><strong>{{ critical_count.value }}</strong></div>
-        <small>Check the station promptly</small>
-      </article>
-      <article class="overview-card">
-        <span class="overview-icon"><i class="fa-solid fa-clock-rotate-left"></i></span>
-        <div><span>Filters replaced</span><strong>{{ replaced_filters|length }}</strong></div>
-        <small>In the filter register</small>
-      </article>
+      <article class="overview-card"><span class="overview-icon active"><i class="fa-solid fa-filter" aria-hidden="true"></i></span><span class="summary-label">Active filters</span><strong>{{ active_filters|length }}</strong><small>{{ 'In service' if active_filters else 'None installed' }}</small></article>
+      <article class="overview-card"><span class="overview-icon"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></span><span class="summary-label">Review advised</span><strong>{{ warning_count.value }}</strong><small>Warning condition</small></article>
+      <article class="overview-card"><span class="overview-icon critical"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i></span><span class="summary-label">Critical condition</span><strong>{{ critical_count.value }}</strong><small>Check the station promptly</small></article>
+      <article class="overview-card"><span class="overview-icon"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></span><span class="summary-label">Filters replaced</span><strong>{{ replaced_filters|length }}</strong><small>In the filter register</small></article>
+      <article class="overview-card"><span class="overview-icon {% if service_due_count %}critical{% endif %}"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i></span><span class="summary-label">Routine service due</span><strong>{{ service_due_count }}</strong><small>{{ service_interval_days }} day interval</small></article>
     </section>
 
-    <p class="maintenance-policy-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Replacement dates are not estimated; review status follows the latest sensor assessment.</p>
+    {# Pump calibration is shared by estimated dispensing volume calculations. #}
+    <section class="equipment-configuration-card" aria-label="Equipment configuration">
+      <div class="equipment-configuration-copy"><span class="summary-icon"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i></span><div><span class="card-kicker">Equipment configuration</span><strong>Pump flow rate</strong><small>Used to estimate volume from dispensing duration.</small></div></div>
+      <div class="equipment-configuration-actions"><strong data-maintenance-flow-rate>{{ '%.1f mL/s'|format(flow_rate_ml_per_second) if flow_rate_ml_per_second else 'Not calibrated' }}</strong><button class="dashboard-secondary-button" type="button" data-open-maintenance-flow-rate>Configure flow rate</button></div>
+    </section>
 
     <section class="maintenance-sections" aria-label="Maintenance records">
+      {# This register is the source of truth for filter installation and replacement. #}
       <article class="maintenance-card filter-registration">
         <header class="section-header">
           <div><span class="card-kicker">Equipment</span><h2>Filter register</h2><p>Installed filters and their latest condition.</p></div>
-          <span class="section-count">{{ filters|length }} total</span>
+          <div class="equipment-header-actions"><span class="section-count">{{ filters|length }} total</span><button class="dashboard-secondary-button" type="button" data-open-register-filter><i class="fa-solid fa-plus" aria-hidden="true"></i>Register filter</button></div>
         </header>
         {% if filters %}
         <div class="maintenance-table-wrap">
           <table class="maintenance-table filter-table">
-            <thead><tr><th>Filter type</th><th>Installed</th><th>Estimated replacement</th><th>Condition</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+            <thead><tr><th>Filter type</th><th>Installed</th><th>Days active</th><th>Next inspection</th><th>Condition</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {% for filter in filters %}
               {% set assessment = assessments_by_filter.get(filter.id) %}
               <tr>
                 <td><strong>{{ filter.filter_type }}</strong></td>
                 <td>{{ filter.installed_at.strftime('%d %b %Y') }}</td>
-                <td><span class="not-estimated">Not estimated</span></td>
+                <td>{{ filter_metrics[filter.id].days_active }} days</td>
+                <td>{% if filter.status == 'active' %}{% if filter_metrics[filter.id].service_due %}<span class="record-status condition-warning">Inspection due</span>{% else %}<span>{{ filter_metrics[filter.id].days_until_service }} days left</span>{% endif %}<div class="inspection-progress {{ 'due' if filter_metrics[filter.id].service_due }}" role="progressbar" aria-label="Inspection interval elapsed" aria-valuemin="0" aria-valuemax="{{ service_interval_days }}" aria-valuenow="{{ [filter_metrics[filter.id].days_since_service, service_interval_days]|min }}"><span style="width: {{ filter_metrics[filter.id].service_progress_percent }}%"></span></div><small class="service-date-note">Last service {{ filter_metrics[filter.id].last_service_date.strftime('%d %b %Y') }}</small>{% else %}<span class="not-estimated">Inactive</span>{% endif %}</td>
                 <td>
                   {% if assessment %}<span class="record-status condition-{{ assessment.condition|lower }}">{{ assessment.condition }}</span>
                   {% else %}<span class="record-status unknown">No assessment</span>{% endif %}
                 </td>
                 <td><span class="record-status {{ filter.status }}">{{ filter.status|title }}</span></td>
                 <td><button class="table-action" type="button" data-view-filter
-                    data-filter-type="{{ filter.filter_type }}"
-                    data-installed="{{ filter.installed_at.strftime('%d %b %Y') }}"
-                    data-replaced="{{ filter.replaced_at.strftime('%d %b %Y') if filter.replaced_at else 'Not recorded' }}"
-                    data-status="{{ filter.status|title }}"
-                    data-condition="{{ assessment.condition if assessment else 'No assessment' }}"
-                    data-assessed="{{ assessment.timestamp.strftime('%d %b %Y %H:%M') if assessment else 'Not available' }}"
-                    data-summary="{{ assessment.trend_summary if assessment else 'No condition assessment is available for this filter.' }}"
+                    data-filter-details-url="{{ url_for('api.filter_details', filter_id=filter.id) }}"
                     aria-label="View {{ filter.filter_type }} details">View</button></td>
               </tr>
               {% endfor %}
@@ -101,28 +93,12 @@
         {% else %}
         <div class="maintenance-empty"><i class="fa-solid fa-filter-circle-xmark"></i><strong>No filters yet</strong><span>Register an installed filter to start tracking equipment.</span></div>
         {% endif %}
-        <details class="register-filter-details" {% if request.method == 'POST' and request.form.get('form_action') == 'register_filter' %}open{% endif %}>
-          <summary aria-controls="register-filter-form">
-            <span class="register-filter-icon"><i class="fa-solid fa-plus" aria-hidden="true"></i></span>
-            <span class="register-filter-copy"><strong>Register installed filter</strong><small>Add a cartridge to the station filter register.</small></span>
-            <i class="register-filter-chevron fa-solid fa-chevron-down" aria-hidden="true"></i>
-          </summary>
-          <form id="register-filter-form" method="post" class="maintenance-form filter-form">
-            <div class="filter-form-heading"><strong>Filter information</strong><span>Enter the type and installation date shown on the cartridge record.</span></div>
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="form_action" value="register_filter">
-            <div class="field"><label for="filter_type">Filter type</label><input id="filter_type" name="filter_type" required value="{{ request.form.get('filter_type', '') if request.method == 'POST' and request.form.get('form_action') == 'register_filter' else '' }}" placeholder="e.g. Carbon block cartridge"></div>
-            <div class="field"><label for="installed_at">Date installed</label><input id="installed_at" name="installed_at" type="date" required value="{{ request.form.get('installed_at', '') if request.method == 'POST' and request.form.get('form_action') == 'register_filter' else '' }}"></div>
-            {% if active_filters %}<p class="form-notice"><i class="fa-solid fa-circle-info"></i>Registering a new filter will mark the current active filter as replaced.</p>{% endif %}
-            <div class="form-actions"><button class="maintenance-action primary-action" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i><span data-submit-label>Add filter</span></button></div>
-          </form>
-        </details>
       </article>
 
       <article class="maintenance-card table-card">
-        <header class="section-header">
-          <div><span class="card-kicker">Work log</span><h2>Service history</h2><p>Maintenance actions recorded for the station.</p></div>
-          <span class="section-count">{{ records|length }} {{ 'record' if records|length == 1 else 'records' }}</span>
+        <header class="section-header data-card-header">
+          <div class="service-title-group"><div><span class="card-kicker">Work log</span><h2>Service history</h2></div><span class="section-count">{{ records|length }} {{ 'record' if records|length == 1 else 'records' }}</span><p>Maintenance actions recorded for the station.</p></div>
+          <div class="service-history-actions"><div class="export-group" aria-label="Export service history"><a class="export-action" href="{{ url_for('web.export_report', report='maintenance', file_format='csv') }}"><i class="fa-solid fa-file-csv" aria-hidden="true"></i>CSV</a><a class="export-action" href="{{ url_for('web.export_report', report='maintenance', file_format='pdf') }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i>PDF</a></div></div>
         </header>
         {% if records %}
         <div class="maintenance-table-wrap service-table-wrap">
@@ -149,6 +125,33 @@
   </main>
 </div>
 
+{% set flow_rate_return_to = 'maintenance' %}
+{% include '_flow_rate_dialog.html' %}
+
+<dialog class="maintenance-dialog register-filter-dialog" id="register-filter-dialog" aria-labelledby="register-filter-title" data-reopen="{{ 'true' if request.method == 'POST' and request.form.get('form_action') == 'register_filter' else 'false' }}">
+  <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close filter registration"><i class="fa-solid fa-xmark"></i></button></form>
+  <header class="dialog-header"><span class="card-kicker">Equipment</span><h2 id="register-filter-title">Register filter</h2><p>Add a cartridge and its installation date to the station register.</p></header>
+  <form id="register-filter-form" method="post" class="maintenance-form filter-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="form_action" value="register_filter">
+    <div class="field"><label for="filter_type">Filter type</label><input id="filter_type" name="filter_type" required value="{{ request.form.get('filter_type', '') if request.method == 'POST' and request.form.get('form_action') == 'register_filter' else '' }}" placeholder="e.g. Carbon block cartridge"></div>
+    <div class="field"><label for="installed_at">Date installed</label><input id="installed_at" name="installed_at" type="date" required value="{{ request.form.get('installed_at', '') if request.method == 'POST' and request.form.get('form_action') == 'register_filter' else '' }}"></div>
+    {% if active_filters %}<p class="form-notice"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>Registering a new filter will mark the current active filter as replaced.</p>{% endif %}
+    <div class="dialog-actions"><button class="maintenance-action cancel-action" type="button" data-close-dialog>Cancel</button><button class="maintenance-action primary-action" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i><span data-submit-label>Register filter</span></button></div>
+  </form>
+</dialog>
+
+<dialog class="maintenance-dialog kiosk-maintenance-dialog" id="kiosk-maintenance-dialog" aria-labelledby="kiosk-maintenance-title">
+  <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close kiosk maintenance confirmation"><i class="fa-solid fa-xmark"></i></button></form>
+  <header class="dialog-header"><span class="card-kicker">Public kiosk</span><h2 id="kiosk-maintenance-title">Kiosk maintenance</h2><p data-kiosk-maintenance-message></p></header>
+  <form method="post" action="{{ url_for('web.set_kiosk_maintenance') }}" class="maintenance-form kiosk-maintenance-form" data-kiosk-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" id="kiosk-maintenance-value" name="maintenance_mode" value="false">
+    <p class="form-error" data-kiosk-maintenance-error role="alert" hidden></p>
+    <div class="dialog-actions"><button class="maintenance-action cancel-action" type="button" data-close-dialog>Cancel</button><button class="maintenance-action primary-action" type="submit" data-kiosk-maintenance-confirm>Put kiosk in maintenance</button></div>
+  </form>
+</dialog>
+
 <dialog class="maintenance-dialog" id="service-dialog" aria-labelledby="service-dialog-title" data-reopen="{{ 'true' if request.method == 'POST' and request.form.get('form_action') == 'service' else 'false' }}">
   <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close service form"><i class="fa-solid fa-xmark"></i></button></form>
   <header class="dialog-header"><span class="card-kicker">Work log</span><h2 id="service-dialog-title">Record service</h2><p>Log an inspection, repair, or filter change.</p></header>
@@ -169,10 +172,16 @@
   <dl class="filter-detail-list">
     <div><dt>Installed</dt><dd data-detail-installed></dd></div>
     <div><dt>Replaced</dt><dd data-detail-replaced></dd></div>
+    <div><dt>Days active</dt><dd data-detail-days-active></dd></div>
+    <div><dt>Next inspection</dt><dd data-detail-next-inspection></dd></div>
     <div><dt>Current condition</dt><dd data-detail-condition></dd></div>
     <div><dt>Status</dt><dd data-detail-status></dd></div>
     <div><dt>Last assessed</dt><dd data-detail-assessed></dd></div>
   </dl>
   <p class="filter-detail-summary" data-detail-summary></p>
+  <section class="filter-service-logs" aria-label="Filter service logs">
+    <h3>Service logs</h3>
+    <div data-detail-service-logs><p class="service-log-empty">Loading service history…</p></div>
+  </section>
 </dialog>
 {% endblock %}

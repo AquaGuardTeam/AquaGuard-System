@@ -10,12 +10,14 @@ class Condition(str, Enum):
 
 @dataclass(frozen=True)
 class Classification:
+    # Carry the condition label, explanation, and rule version together.
     condition: Condition
     trend_summary: str
     rule_version: str = 'AG-RULE-1.0'
 
 
 class ConditionClassifier:
+    # Apply the configured TDS and turbidity thresholds to recent trends.
     """Rule-based trend classifier for TDS and turbidity; pH is display-only."""
 
     def __init__(self, tds_warning=50.0, tds_critical=100.0,
@@ -30,10 +32,12 @@ class ConditionClassifier:
 
     @staticmethod
     def moving_average(values):
+        # Ignore missing values instead of letting them invalidate a trend.
         valid = [value for value in values if value is not None]
         return sum(valid) / len(valid) if valid else None
 
     def classify(self, tds_values, turbidity_values):
+        # Classify the latest moving trend and report a concise trend summary.
         tds = self.moving_average(tds_values)
         turbidity = self.moving_average(turbidity_values)
         if tds is None or turbidity is None:
@@ -64,6 +68,7 @@ class ConditionClassifier:
 
     @staticmethod
     def _rate_of_change(values):
+        # Measure the difference from the first to the last valid sample.
         valid = [value for value in values if value is not None]
         if len(valid) < 2:
             return None

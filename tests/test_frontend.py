@@ -7,12 +7,10 @@ def test_compiled_frontend_assets_are_served():
     for asset in (
         '/static/css/app.css',
         '/static/css/dashboard.css',
-        '/static/css/kiosk.css',
         '/static/css/maintenance.css',
         '/static/css/admin_users.css',
         '/static/js/dashboard.js',
         '/static/js/readings.js',
-        '/static/js/kiosk.js',
         '/static/js/maintenance.js',
         '/static/js/admin_users.js',
         '/static/js/navigation.js',
@@ -21,6 +19,7 @@ def test_compiled_frontend_assets_are_served():
         assert response.status_code == 200, asset
 
 
+# Static assets must remain readable without exposing authenticated user state.
 def test_static_assets_do_not_load_authenticated_user(monkeypatch):
     app = create_app()
 
@@ -38,11 +37,57 @@ def test_static_assets_do_not_load_authenticated_user(monkeypatch):
     assert response.status_code == 200
 
 
-def test_kiosk_loads_its_compiled_module():
-    response = create_app().test_client().get('/kiosk')
+def test_kiosk_is_not_served_by_flask():
+    client = create_app().test_client()
 
-    assert response.status_code == 200
-    assert b'/static/js/kiosk.js' in response.data
+    assert client.get('/kiosk').status_code == 404
+    assert client.get('/static/css/kiosk.css').status_code == 404
+    assert client.get('/static/js/kiosk.js').status_code == 404
+
+
+def test_analytics_page_owns_charts_and_overview_stays_compact():
+    from aquaguard.extensions import db
+    from aquaguard.models import User
+    from aquaguard.services import AccountManagementService
+
+    class AnalyticsConfig:
+        SECRET_KEY = 'analytics-layout-test-secret'
+        DATABASE_URL = 'sqlite:///:memory:'
+        PROTOTYPE_MODE = False
+        SIMULATE_SENSOR_READINGS = False
+
+        @classmethod
+        def validate(cls):
+            pass
+
+    app = create_app(AnalyticsConfig)
+    with app.app_context():
+        account = AccountManagementService(db.session, User).create_account(
+            'analytics-layout-admin', 'long-enough-password', 'admin',
+        )
+        account_id = account.id
+
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session['_user_id'] = str(account_id)
+        session['_fresh'] = True
+
+    overview = client.get('/')
+    analytics = client.get('/analytics')
+    assert overview.status_code == 200
+    assert b'id="hourly-usage-bars"' not in overview.data
+    assert b'id="trend-chart"' not in overview.data
+    assert b'id="dispense-session-count"' in overview.data
+    assert b'id="estimated-volume-served"' in overview.data
+    assert b'class="overview-action"' not in overview.data
+    assert analytics.status_code == 200
+    assert b'id="hourly-usage-bars"' in analytics.data
+    assert b'id="trend-chart"' in analytics.data
+    assert b'class="overview-action"' not in analytics.data
+    assert b'data-analytics-mode="room_temperature"' in analytics.data
+    assert b'data-water-condition' in analytics.data
+    assert b'Configure flow rate' not in analytics.data
+    assert b'id="chart-tooltip"' in analytics.data
 
 
 def test_readings_page_loads_its_live_refresh_module():
@@ -72,7 +117,10 @@ def test_readings_page_loads_its_live_refresh_module():
     response = client.get('/readings')
 
     assert response.status_code == 200
-    assert b'/static/js/readings.js?v=1' in response.data
+    assert b'/static/js/readings.js?v=3' in response.data
+    assert b'class="reading-filters data-filter-toolbar"' in response.data
+    assert b'class="filter-reset dashboard-secondary-button"' in response.data
+    assert b'class="dashboard-secondary-button" type="button" id="reading-previous"' in response.data
 
 
 def test_readings_page_shows_records_older_than_24_hours():
@@ -124,6 +172,7 @@ def test_readings_page_shows_records_older_than_24_hours():
     assert history_response.get_json()[0]['ph'] == 7.25
 
 
+# This checks rendered filter state and work-log data, not just HTML presence.
 def test_maintenance_page_shows_work_log_and_filter_state():
     from aquaguard.extensions import db
     from aquaguard.models import FilterAssessment, User
@@ -172,19 +221,35 @@ def test_maintenance_page_shows_work_log_and_filter_state():
     response = client.get('/maintenance')
 
     assert response.status_code == 200
-    assert b'/static/css/maintenance.css?v=15' in response.data
+    assert b'/static/css/maintenance.css?v=21' in response.data
     assert b'Active filters' in response.data
     assert b'Record service' in response.data
     assert b'id="service-dialog"' in response.data
     assert b'data-open-service' in response.data
-    assert b'class="register-filter-details"' in response.data
-    assert b'data-submit-label>Add filter' in response.data
+    assert b'id="register-filter-dialog"' in response.data
+    assert b'data-open-register-filter' in response.data
+    assert b'class="equipment-configuration-card"' in response.data
+    assert b'class="register-filter-details"' not in response.data
+    assert b'data-open-kiosk-maintenance' in response.data
+    assert b'id="kiosk-maintenance-dialog"' in response.data
+    assert b'class="inspection-progress ' in response.data
+    assert b'role="progressbar" aria-label="Inspection interval elapsed"' in response.data
+    assert b'data-submit-label>Register filter' in response.data
     assert b'Review advised' in response.data
-    assert b'Not estimated' in response.data
+    assert b'30 days left' in response.data
     assert b'Work performed' in response.data
     assert b'Carbon filter' in response.data
     assert b'maintenance-test' in response.data
-    assert b'Turbidity trend needs review.' in response.data
+    assert b'data-filter-details-url="/api/maintenance/filters/' in response.data
+
+    details = client.get(f'/api/maintenance/filters/{filter_record.id}')
+    assert details.status_code == 200
+    details_data = details.get_json()
+    assert details_data['filter_type'] == 'Carbon filter'
+    assert details_data['days_active'] == 0
+    assert details_data['summary'] == 'Turbidity trend needs review.'
+    assert details_data['service_logs'][0]['action'] == 'Inspection'
+    assert details_data['service_logs'][0]['recorded_by'] == 'maintenance-test'
 
     response = client.post('/maintenance', data={'form_action': 'service'})
     assert response.status_code == 200
@@ -228,7 +293,8 @@ def test_maintenance_filter_registration_preserves_errors_and_redirects_after_sa
         'installed_at': 'invalid-date',
     })
     assert response.status_code == 200
-    assert b'class="register-filter-details" open' in response.data
+    assert b'id="register-filter-dialog"' in response.data
+    assert b'data-reopen="true"' in response.data
     assert b'value="Carbon block cartridge"' in response.data
     assert b'Enter a valid installation date.' in response.data
 
@@ -284,6 +350,7 @@ def test_accounts_page_confirms_and_deletes_staff_account():
     assert b'delete-account-dialog' in response.data
     assert b'accounts-staff' in response.data
     assert b'class="account-menu-trigger"' in response.data
+    assert b'class="password-status ' in response.data
 
     response = client.post('/admin/users', data={
         'form_action': 'delete_user',

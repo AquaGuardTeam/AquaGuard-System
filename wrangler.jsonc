@@ -3,6 +3,11 @@
   "name": "aquaguard",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
+  "vars": {
+    "DISPENSE_FLOW_RATE_LPM": "0",
+    "FILTER_SERVICE_INTERVAL_DAYS": "30",
+    "DEVICE_HEARTBEAT_TIMEOUT_SECONDS": "45"
+  },
   "upload_source_maps": true,
   "containers": [
     {

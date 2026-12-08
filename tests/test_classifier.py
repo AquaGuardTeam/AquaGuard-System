@@ -1,6 +1,7 @@
 from aquaguard.domain import ConditionClassifier, Condition
 
 
+# Boundary data should stay non-critical unless enough evidence is present.
 def test_normal_condition():
     result = ConditionClassifier().classify([25, 27, 26], [2.0, 2.1, 2.0])
     assert result.condition == Condition.NORMAL

@@ -8,6 +8,7 @@ from flask import current_app
 
 @dataclass(frozen=True)
 class SimulatedReading:
+    # Represent a synthetic sample without implying that it came from the kiosk.
     id: Optional[int]
     device_id: Optional[int]
     timestamp: datetime
@@ -18,6 +19,7 @@ class SimulatedReading:
 
 
 def simulation_enabled():
+    # Check whether the prototype should synthesize display readings.
     return (
         current_app.config.get('PROTOTYPE_MODE', False)
         and current_app.config.get('SIMULATE_SENSOR_READINGS', False)
@@ -25,12 +27,14 @@ def simulation_enabled():
 
 
 def display_condition(assessment):
+    # Prefer a real assessment, then choose a prototype or unknown label.
     if assessment:
         return assessment.condition
     return 'Normal' if simulation_enabled() else 'Unknown'
 
 
 def _reading_at(timestamp, device_id=None):
+    # Generate a deterministic-looking synthetic sample for a timestamp.
     seconds = timestamp.timestamp()
     return SimulatedReading(
         id=None,
@@ -46,6 +50,7 @@ def _reading_at(timestamp, device_id=None):
 
 
 def simulated_readings(now=None, hours=24, interval_minutes=30, device_id=None):
+    # Build evenly spaced prototype samples across the requested window.
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None:
         now = now.replace(tzinfo=timezone.utc)
@@ -71,6 +76,7 @@ def simulated_readings(now=None, hours=24, interval_minutes=30, device_id=None):
 
 def readings_for_display(readings, now=None, hours=24, limit=None, newest_first=False,
                          device_id=None):
+    # Merge real records with prototype samples and apply display ordering.
     result = list(readings)
     if simulation_enabled():
         result.extend(simulated_readings(now, hours, device_id=device_id))

@@ -1,5 +1,118 @@
+/* Dashboard-only chart, snapshot, and status layouts. */
 .dashboard-shell .page-title {
   min-width: 0;
+}
+
+.dashboard-shell .overview-action {
+  display: inline-flex;
+  min-height: 36px;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid #cbd5da;
+  border-radius: 6px;
+  background: #fff;
+  color: #5b1520;
+  font-size: 12px;
+  font-weight: 600;
+}
+.dashboard-shell .overview-action:hover { border-color: #9c7379; color: var(--maroon); }
+.dashboard-shell .heartbeat-warning { display: flex; align-items: center; gap: 9px; margin: -7px 0 16px; padding: 10px 12px; border-left: 3px solid #a13942; background: #f8ecee; color: #7e2931; font-size: 12px; }
+.dashboard-shell .heartbeat-warning[hidden] { display: none; }
+
+/* Usage charts compare daily totals and cold/room dispensing modes. */
+.usage-analytics-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-bottom: 18px; }
+.usage-panel, .mode-panel { min-width: 0; padding: 14px; }
+.mode-panel { grid-column: 1 / -1; }
+.usage-bars { display: grid; height: 220px; grid-auto-columns: minmax(12px, 1fr); grid-auto-flow: column; align-items: end; gap: 3px; overflow-x: auto; overflow-y: hidden; padding-top: 16px; }
+.usage-bars[hidden] { display: none; }
+.usage-bar-column { display: grid; height: 100%; min-width: 0; grid-template-rows: 14px minmax(4px, 1fr) 15px; justify-items: center; align-items: end; }
+.usage-bar-value, .usage-bar-column small { color: var(--muted); font-size: 9px; line-height: 1; }
+.usage-bar { display: block; width: min(100%, 14px); min-height: 3px; border-radius: 3px 3px 0 0; background: #751f2b; }
+.daily-bars .usage-bar { background: #4b9b89; }
+.usage-empty { display: flex; height: 220px; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: var(--muted); text-align: center; }
+.usage-empty[hidden] { display: none; }
+.usage-empty i { color: #8a979e; font-size: 20px; }
+.usage-empty strong { color: #344650; font-size: 13px; font-weight: 600; }
+.usage-empty span { max-width: 34ch; font-size: 11px; }
+.mode-breakdown { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 5px 0; }
+.mode-breakdown > div { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; color: var(--muted); font-size: 12px; }
+.mode-breakdown strong { color: var(--ink); font-size: 14px; }
+.mode-track { grid-column: 1 / -1; height: 7px; overflow: hidden; border-radius: 5px; background: #edf0f2; }
+.mode-track span { display: block; height: 100%; border-radius: inherit; background: #751f2b; }
+#room-usage-bar { background: #4b9b89; }
+
+.overview-snapshot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+.overview-snapshot article { display: grid; min-width: 0; gap: 3px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: #fff; }
+.overview-snapshot span { color: var(--muted); font-size: 12px; }
+.overview-snapshot strong { color: var(--ink); font-size: 23px; font-variant-numeric: tabular-nums; }
+.overview-snapshot small { color: var(--muted); font-size: 11px; }
+.overview-alerts-panel { width: 100%; max-width: none; grid-column: 1 / -1; }
+.analytics-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.analytics-summary-grid article { display: flex; min-width: 0; flex-direction: column; justify-content: space-between; gap: 4px; min-height: 112px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.analytics-summary-grid article span { color: var(--muted); font-size: 12px; }
+.analytics-summary-grid article strong { color: var(--ink); font-size: 22px; font-variant-numeric: tabular-nums; }
+.analytics-summary-grid article small { color: var(--muted); font-size: 11px; }
+.analytics-charts-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-bottom: 14px; }
+.analytics-charts-grid .mode-panel { grid-column: 1 / -1; }
+.analytics-sensor-panel { min-height: 260px; }
+.analytics-sensor-panel .chart-wrap { height: 230px; }
+.analytics-chart-actions { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+.timeframe-control { display: inline-flex; gap: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-control); background: #f1f3f4; }
+.timeframe-control button { min-width: 38px; min-height: 36px; padding: 0 16px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--muted); font-size: 13px; font-weight: 700; }
+.timeframe-control button[aria-pressed="true"] { background: #fff; color: var(--maroon); box-shadow: 0 1px 3px rgb(29 43 54 / 12%); }
+.threshold-legend { display: flex; justify-content: flex-end; gap: 14px; margin: -4px 0 2px; color: var(--muted); font-size: 10px; }
+
+/* Analytics filters remain compact while controls wrap on narrow screens. */
+.analytics-filter-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 16px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-card); background: #fff; }
+.analytics-filter-bar .filter-control { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.analytics-filter-bar .filter-control > span { color: #52636e; font-size: 12px; font-weight: 600; }
+.analytics-filter-bar .timeframe-control { height: 36px; min-height: 36px; align-items: center; gap: 4px; padding: 3px; border-color: #e2e5e9; border-radius: var(--radius-control); background: #f3f4f6; }
+.analytics-filter-bar .timeframe-control button { height: 28px !important; min-height: 28px !important; padding: 0 14px !important; border-radius: 6px !important; font-size: 12px !important; }
+.analytics-summary-grid { margin-bottom: 14px; }
+.water-condition-card { display: grid; gap: 13px; margin-bottom: 14px; padding: 16px; border: 1px solid #d5e7dd; border-radius: var(--radius-card); background: #f5faf7; }
+.water-condition-card.restricted { border-color: #ebd5d8; background: #fcf5f5; }
+.water-condition-heading { display: flex; align-items: center; gap: 12px; }
+.condition-icon { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; border-radius: 50%; background: #e4f1e9; color: #2e7658; }
+.restricted .condition-icon { background: #f5e5e7; color: #a13942; }
+.water-condition-heading .card-kicker { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.water-condition-heading h2 { margin: 2px 0 0; color: #2e694f; font-size: 16px; line-height: 1.35; }
+.restricted .water-condition-heading h2 { color: #923b44; }
+.water-indicators { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.water-indicators article { display: grid; min-width: 0; gap: 3px; padding: 10px 12px; border: 1px solid #dcebe1; border-radius: var(--radius-control); background: #fff; }
+.water-indicators article.outside-normal { border-color: #ebd5d8; background: #fffafa; }
+.water-indicator-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.water-indicator-head > span:first-child { color: var(--muted); font-size: 11px; }
+.water-indicator-status { padding: 2px 7px; border: 1px solid #dcebe1; border-radius: var(--radius-pill); background: #f5faf7; color: #2e694f; font-size: 9px; font-weight: 600; line-height: 1.3; }
+.water-indicator-status.outside-normal { border-color: #ebd5d8; background: #fcf5f5; color: #923b44; }
+.water-indicators article strong { color: #2e694f; font-size: 14px; }
+.water-indicators article.outside-normal strong { color: #923b44; }
+.water-indicators article small { color: var(--muted); font-size: 10px; }
+.sensor-chart-key { display: flex; align-items: center; gap: 16px; }
+.sensor-chart-key .threshold-legend { margin: 0; }
+.sensor-chart-key .legend { flex-wrap: nowrap; }
+.event-filter-toolbar .event-filter-groups { margin: 0; }
+.analytics-summary-grid article .summary-icon { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 8px; }
+.water-condition-disclaimer { margin: 0; color: #63727b; font-size: 10px; }
+.usage-axis-labels { display: flex; justify-content: space-between; margin: 4px 0 -12px; color: var(--muted); font-size: 10px; }
+.usage-bars { padding-top: 20px; }
+.usage-bar { border-radius: 5px 5px 0 0; }
+.mode-value { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; }
+.mode-value small { color: var(--muted); font-size: 10px; font-weight: 600; }
+.mode-track { height: 8px; border-radius: var(--radius-pill); }
+.analytics-chart-wrap { position: relative; }
+.chart-tooltip { position: absolute; z-index: 3; min-width: 180px; padding: 9px 11px; border: 1px solid #d1d5db; border-radius: var(--radius-control); background: rgb(255 255 255 / 96%); box-shadow: 0 5px 18px rgb(29 43 54 / 14%); color: #344650; font-size: 11px; line-height: 1.5; white-space: pre-line; pointer-events: none; }
+.chart-tooltip[hidden] { display: none; }
+.analytics-page .panel-head > div > span.period-label { font-size: 10px; }
+.analytics-shell .chart-wrap { height: 260px; }
+.analytics-shell .legend { gap: 10px; }
+
+@media (max-width: 700px) {
+  .analytics-chart-head { align-items: flex-start; }
+  .analytics-chart-actions { flex-direction: column-reverse; align-items: flex-end; gap: 6px; }
+  .threshold-legend { flex-wrap: wrap; gap: 4px 12px; }
+  .sensor-chart-key { flex-wrap: wrap; gap: 6px 12px; }
 }
 
 .dashboard-shell .topbar {
@@ -60,11 +173,6 @@
   border-radius: 7px;
   background: #f2e9eb;
   color: #751f2b;
-}
-
-.dashboard-shell .metric-icon.turbidity {
-  background: #eaf2ef;
-  color: #397c70;
 }
 
 .dashboard-shell .metric-foot {
@@ -139,6 +247,10 @@
   .dashboard-shell .content-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+  .usage-analytics-grid,
+  .analytics-charts-grid { grid-template-columns: minmax(0, 1fr); }
+  .mode-panel,
+  .analytics-charts-grid .mode-panel { grid-column: auto; }
 }
 
 @media (max-width: 700px) {
@@ -151,6 +263,12 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
+
+  .analytics-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .analytics-summary-grid article:last-child { grid-column: 1 / -1; }
+  .analytics-filter-bar { align-items: stretch; }
+  .analytics-filter-bar .filter-control { justify-content: flex-start; }
+  .water-indicators { grid-template-columns: minmax(0, 1fr); }
 
   .dashboard-shell .metric-card,
   .dashboard-shell .operation-card {
@@ -217,8 +335,100 @@
   .dashboard-shell .sidebar-user {
     display: grid;
   }
+  .dashboard-shell .topbar-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .dashboard-shell .overview-action { max-width: 100%; font-size: 10px; }
 
   .dashboard-shell .chart-wrap {
     height: 185px;
   }
+}
+
+.dashboard-shell .metric-card,
+.dashboard-shell .operation-card,
+.dashboard-shell .panel,
+.dashboard-shell .status-strip,
+.dashboard-shell .heartbeat-warning,
+.dashboard-shell .analytics-summary-grid article,
+.dashboard-shell .overview-snapshot article {
+  border-radius: var(--radius-card);
+}
+
+.dashboard-shell :is(button, input, select, textarea) {
+  border-radius: var(--radius-control);
+}
+
+.operation-dialog {
+  position: fixed;
+  width: min(440px, calc(100vw - 28px));
+  max-width: none;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-modal);
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 18px 54px rgb(22 35 44 / 22%);
+}
+
+.operation-dialog::backdrop {
+  background: rgb(18 28 35 / 48%);
+}
+
+.operation-dialog .dialog-close-form {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.operation-dialog .dialog-close {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid #d1d5db;
+  border-radius: var(--radius-control);
+  background: #fff;
+  color: #566771;
+}
+
+.operation-dialog header {
+  padding-right: 28px;
+}
+
+.operation-dialog header h2 {
+  margin: 2px 0 5px;
+  font-size: 18px;
+}
+
+.operation-dialog header p,
+.valve-control-status {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.valve-control-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.valve-control-actions button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--maroon);
+  border-radius: var(--radius-control);
+  background: var(--maroon);
+  color: #fff;
+}
+
+.valve-control-actions .valve-close-action {
+  border-color: #d1d5db;
+  background: #fff;
+  color: #425560;
+}
+
+@media (max-width: 520px) {
+  .overview-snapshot { grid-template-columns: minmax(0, 1fr); }
+  .valve-control-actions { flex-direction: column-reverse; }
+  .valve-control-actions button { width: 100%; }
 }

@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
-{% block title %}Water monitoring | AquaGuard{% endblock %}
-{% block styles %}<link data-page-style href="{{ url_for('static', filename='css/dashboard.css') }}?v=5" rel="stylesheet">{% endblock %}
+{% block title %}Overview | AquaGuard{% endblock %}
+{% block styles %}<link data-page-style href="{{ url_for('static', filename='css/dashboard.css') }}?v=11" rel="stylesheet">{% endblock %}
 {% block body %}
-<div class="app-shell dashboard-shell" data-refresh-url="{{ url_for('api.dashboard_data') }}">
+<div class="app-shell dashboard-shell" data-refresh-url="{{ url_for('api.dashboard_data') }}" data-device-id="{{ device.id if device else '' }}">
   <header class="mobile-app-header"><a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt=""><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a><a class="mobile-header-logout" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i><span>Log out</span></a></header>
   <aside class="sidebar">
     <a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}">
@@ -11,9 +11,11 @@
     </a>
     <nav aria-label="Main navigation">
       <a class="active" href="{{ url_for('web.dashboard') }}" aria-current="page"><i class="fa-solid fa-chart-line"></i><span>Overview</span></a>
+      <a href="{{ url_for('web.analytics_page') }}"><i class="fa-solid fa-chart-column"></i><span>Analytics</span></a>
       <a href="{{ url_for('web.readings_page') }}"><i class="fa-solid fa-droplet"></i><span>Readings</span></a>
+      {% if current_user.role in ('super_admin', 'admin') %}<a href="{{ url_for('web.dispensing_page') }}"><i class="fa-solid fa-glass-water"></i><span>Dispensing</span></a>{% endif %}
       {% if current_user.is_administrator %}<a href="{{ url_for('web.maintenance_page') }}"><i class="fa-solid fa-screwdriver-wrench"></i><span>Maintenance</span></a>{% endif %}
-      <a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span></a>
+      <a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span>{% if unresolved_alert_count %}<span class="nav-alert-count" aria-label="{{ unresolved_alert_count }} unresolved alerts">{{ unresolved_alert_count }}</span>{% endif %}</a>
       {% if current_user.is_super_admin %}<a href="{{ url_for('web.manage_users') }}"><i class="fa-solid fa-user-shield"></i><span>Accounts</span></a>{% endif %}
     </nav>
     <a class="sidebar-user" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}">
@@ -25,24 +27,29 @@
 
   <main class="workspace" id="main-content">
     <header class="topbar">
-      <div class="page-title"><p class="eyebrow">Saint Benedict Hall · Fountain station</p><h1>Water monitoring</h1></div>
+      <div class="page-title"><p class="eyebrow">Station status and water quality</p><h1>Overview</h1></div>
       <div class="topbar-actions">
         <span class="live-status {{ device_status }}" id="device-status"><i></i>Device {{ device_status|title }}</span>
+        <span class="kiosk-state-badge {{ 'maintenance' if kiosk_maintenance_mode else 'active' }}" data-kiosk-state aria-live="polite">Kiosk: {{ 'Maintenance Mode' if kiosk_maintenance_mode else 'Active' }}</span>
       </div>
     </header>
 
     {% set condition = condition_label %}
+    {# Surface system condition before the operational details. #}
     <section class="status-strip {{ condition|lower }}" id="system-condition">
       <div class="status-icon"><i class="fa-solid {% if condition == 'Critical' %}fa-triangle-exclamation{% elif condition == 'Warning' %}fa-circle-exclamation{% elif condition == 'Normal' %}fa-circle-check{% else %}fa-circle-question{% endif %}"></i></div>
       <div class="condition-copy"><span>System condition</span><strong data-condition>{{ condition }}</strong></div>
       <div class="status-time"><small>Last reading</small><strong id="last-updated">{{ reading.timestamp.strftime('%d %b %Y · %H:%M') if reading else '—' }}</strong></div>
     </section>
+    <aside class="heartbeat-warning" id="heartbeat-warning" {% if device_status != 'offline' %}hidden{% endif %} role="status">
+      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span id="heartbeat-warning-text">ESP32 telemetry is offline. Check its Wi-Fi and power.</span>
+    </aside>
 
     <section id="readings" class="section-heading"><div><h2>Water quality indicators</h2></div></section>
     <section class="metric-grid">
-      <article class="metric-card"><div class="metric-head"><span class="metric-icon ph"><i class="fa-solid fa-vial"></i></span><span>pH</span></div><strong class="metric-value"><span data-reading-value="ph">{{ '%.2f'|format(reading.ph) if reading else '—' }}</span></strong></article>
-      <article class="metric-card"><div class="metric-head"><span class="metric-icon tds"><i class="fa-solid fa-water"></i></span><span>TDS</span></div><strong class="metric-value"><span data-reading-value="tds_ppm">{{ '%.0f'|format(reading.tds_ppm) if reading else '—' }}</span> <small>ppm</small></strong></article>
-      <article class="metric-card"><div class="metric-head"><span class="metric-icon turbidity"><i class="fa-solid fa-droplet"></i></span><span>Turbidity</span></div><strong class="metric-value"><span data-reading-value="turbidity_ntu">{{ '%.2f'|format(reading.turbidity_ntu) if reading else '—' }}</span> <small>NTU</small></strong></article>
+      <article class="metric-card"><div class="metric-head"><span class="metric-icon ph"><i class="fa-solid fa-vial"></i></span><span>pH</span></div><strong class="metric-value"><span data-reading-value="ph">{{ '%.2f'|format(reading.ph) if reading else '—' }}</span></strong><small class="metric-reference">Display only · Ref: 6.5–8.5</small><div class="threshold-track ph-track" role="progressbar" aria-label="pH reference range position" aria-valuemin="0" aria-valuemax="14"><span data-threshold-bar="ph"></span></div></article>
+      <article class="metric-card"><div class="metric-head"><span class="metric-icon tds"><i class="fa-solid fa-water"></i></span><span>TDS</span></div><strong class="metric-value"><span data-reading-value="tds_ppm">{{ '%.0f'|format(reading.tds_ppm) if reading else '—' }}</span> <small>ppm</small></strong><small class="metric-reference">Normal: &lt; 50 ppm</small><div class="threshold-track" role="progressbar" aria-label="TDS warning threshold position" aria-valuemin="0" aria-valuemax="100"><span data-threshold-bar="tds"></span></div></article>
+      <article class="metric-card"><div class="metric-head"><span class="metric-icon turbidity"><i class="fa-solid fa-droplet"></i></span><span>Turbidity</span></div><strong class="metric-value"><span data-reading-value="turbidity_ntu">{{ '%.2f'|format(reading.turbidity_ntu) if reading else '—' }}</span> <small>NTU</small></strong><small class="metric-reference">Normal: &lt; 5 NTU</small><div class="threshold-track" role="progressbar" aria-label="Turbidity warning threshold position" aria-valuemin="0" aria-valuemax="10"><span data-threshold-bar="turbidity"></span></div></article>
     </section>
 
     <section class="section-heading equipment-heading"><div><h2>Equipment</h2></div></section>
@@ -51,11 +58,14 @@
         <div class="operation-label"><i class="fa-solid fa-droplet"></i><span>Valve state</span></div>
         <strong data-valve-state>{% if valve_event %}{{ valve_event.reported_state|replace('_', ' ')|title }}{% else %}Unknown{% endif %}</strong>
         <small data-valve-feedback>{% if valve_event %}{{ 'Feedback available' if valve_event.feedback_available else 'No feedback' }}{% else %}No valve data{% endif %}</small>
+        {% if current_user.role in ('super_admin', 'admin') %}<button class="operation-action dashboard-secondary-button" type="button" data-open-valve-control>Control valve</button>{% endif %}
       </article>
       <article class="operation-card">
         <div class="operation-label"><i class="fa-solid fa-filter-circle-dollar"></i><span>Active filter</span></div>
         <strong data-active-filter>{{ active_filter.filter_type if active_filter else 'No active filter' }}</strong>
         <small data-filter-installed>{% if active_filter %}Installed {{ active_filter.installed_at.strftime('%d %b %Y') }}{% else %}None installed{% endif %}</small>
+        <small data-filter-service>{% if active_filter_metrics %}{{ active_filter_metrics.days_active }} days active · {% if active_filter_metrics.service_due %}inspection due{% else %}{{ active_filter_metrics.days_until_service }} days until inspection{% endif %}{% else %}No inspection scheduled{% endif %}</small>
+        <small data-filter-last-service>{% if active_filter_metrics %}Last service {{ active_filter_metrics.last_service_date.strftime('%d %b %Y') }}{% else %}No service recorded{% endif %}</small>
       </article>
       <article class="operation-card">
         <div class="operation-label"><i class="fa-solid fa-temperature-half"></i><span>Dispensing options</span></div>
@@ -63,18 +73,22 @@
       </article>
     </section>
 
-    <section class="content-grid">
-      <article class="panel chart-panel">
-        <div class="panel-head"><div><h2>Sensor history</h2><span class="period-label">Past 24 hours</span></div><div class="legend" aria-label="Chart series"><span class="tds"></span>TDS <span class="turb"></span>Turbidity</div></div>
-        <div class="chart-wrap"><canvas id="trend-chart" data-history="{{ history_data|tojson|forceescape }}" role="img" aria-label="TDS in parts per million and turbidity in NTU over the past 24 hours. Each series uses its own vertical scale." {% if not history_data %}hidden{% endif %}></canvas><div class="chart-empty" id="chart-empty" {% if history_data %}hidden{% endif %}><i class="fa-solid fa-chart-line"></i><strong>No readings in the past 24 hours</strong></div></div>
-      </article>
-      <article id="alerts" class="panel alerts-panel">
-        <div class="panel-head"><div><h2>Alerts</h2></div><span class="count-badge" aria-label="{{ alerts|length }} recent alerts">{{ alerts|length }}</span></div>
-        <div id="dashboard-alert-list">{% if alerts %}{% for alert in alerts %}<div class="alert-row"><span class="alert-dot {{ alert.severity }}"></span><div><strong>{{ alert.message }}</strong><small>{{ alert.created_at.strftime('%b %d, %H:%M') }}</small></div></div>{% endfor %}{% else %}<div class="empty-state"><i class="fa-solid fa-shield-halved"></i><strong>No recent alerts</strong></div>{% endif %}</div>
-      </article>
+    <section class="overview-snapshot" aria-label="Serving impact">
+      <article><span>Completed servings</span><strong id="dispense-session-count">0</strong><small>All recorded sessions</small></article>
+      <article><span>Estimated volume served</span><strong id="estimated-volume-served">{{ '0.00 L' if flow_rate_ml_per_second > 0 and completed_servings == 0 else 'Not calibrated' }}</strong><small id="estimated-volume-subtitle">{{ 'At %.1f mL/s'|format(flow_rate_ml_per_second) if flow_rate_ml_per_second > 0 else 'Configure pump flow rate in Maintenance' }}</small></article>
     </section>
 
-    <footer class="safety-note"><i class="fa-solid fa-circle-info"></i><span>Sensor readings do not confirm that water is safe to drink.</span></footer>
+    <section id="alerts" class="panel alerts-panel overview-alerts-panel">
+        <div class="panel-head"><div><h2>Alerts</h2></div><span class="count-badge" aria-label="{{ alerts|length }} recent alerts">{{ alerts|length }}</span></div>
+        <div id="dashboard-alert-list">{% if alerts %}{% for alert in alerts %}<div class="alert-row"><span class="alert-dot {{ alert.severity }}"></span><div><strong>{{ alert.message }}</strong><small>{{ alert.created_at.strftime('%b %d, %H:%M') }}</small></div></div>{% endfor %}{% else %}<div class="empty-state"><i class="fa-solid fa-shield-halved"></i><strong>No recent alerts</strong></div>{% endif %}</div>
+    </section>
+
   </main>
 </div>
+<dialog class="operation-dialog" id="valve-control-dialog" aria-labelledby="valve-control-title" data-device-id="{{ device.id if device else '' }}">
+  <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close valve controls"><i class="fa-solid fa-xmark"></i></button></form>
+  <header><span class="eyebrow">Confirm valve command</span><h2 id="valve-control-title">Control fountain valve</h2><p>Opening starts water flow. Verify the station is attended before confirming.</p></header>
+  <p class="valve-control-status" id="valve-control-status" aria-live="polite"></p>
+  <div class="valve-control-actions"><button type="button" data-valve-command="close" class="valve-close-action">Close valve</button><button type="button" data-valve-command="open" class="valve-open-action">Open valve</button></div>
+</dialog>
 {% endblock %}

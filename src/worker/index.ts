@@ -7,6 +7,9 @@ interface Env {
   DEVICE_API_TOKEN?: string;
   SUPER_ADMIN_USERNAME?: string;
   SUPER_ADMIN_PASSWORD?: string;
+  DISPENSE_FLOW_RATE_LPM?: string;
+  FILTER_SERVICE_INTERVAL_DAYS?: string;
+  DEVICE_HEARTBEAT_TIMEOUT_SECONDS?: string;
 }
 
 interface D1StatementInput {
@@ -22,6 +25,7 @@ function isStatement(value: unknown): value is D1StatementInput {
     && (statement.params === undefined || Array.isArray(statement.params));
 }
 
+// Exposes only parameterized single and bounded batch statements to the container.
 export class D1Gateway extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
     if (request.method !== 'POST') {
@@ -71,6 +75,7 @@ export class D1Gateway extends WorkerEntrypoint<Env> {
   }
 }
 
+// One Durable Object instance owns the container startup and the proxied app request.
 export class AquaGuardContainer extends DurableObject<Env> {
   private starting?: Promise<void>;
 
@@ -93,6 +98,7 @@ export class AquaGuardContainer extends DurableObject<Env> {
     return container.getTcpPort(8000).fetch(forwarded);
   }
 
+  // Start once, route D1 through the gateway, and retry until the app reports healthy.
   private async startAndWaitForHealth(): Promise<void> {
     const container = this.ctx.container;
     if (!container) {
@@ -116,6 +122,10 @@ export class AquaGuardContainer extends DurableObject<Env> {
       for (const key of ['SECRET_KEY', 'DEVICE_API_TOKEN', 'SUPER_ADMIN_USERNAME', 'SUPER_ADMIN_PASSWORD'] as const) {
         const value = this.env[key];
         if (value) env[key] = value;
+      }
+      for (const key of ['DISPENSE_FLOW_RATE_LPM', 'FILTER_SERVICE_INTERVAL_DAYS', 'DEVICE_HEARTBEAT_TIMEOUT_SECONDS'] as const) {
+        const value = this.env[key];
+        if (value !== undefined) env[key] = value;
       }
       container.start({
         image: container.images.base,

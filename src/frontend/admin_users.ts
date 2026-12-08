@@ -1,3 +1,4 @@
+// Handles account search, row actions, dialogs, and their focus behavior.
 class AccountDirectoryController {
   private readonly createDialog = document.querySelector<HTMLDialogElement>('#create-account-dialog');
   private readonly editDialog = document.querySelector<HTMLDialogElement>('#edit-role-dialog');
@@ -85,6 +86,7 @@ class AccountDirectoryController {
   }
 
   private dismissAccountMenu(button: HTMLButtonElement): void {
+    // Remember the menu trigger so closing the resulting dialog can restore focus.
     const menu = button.closest('details');
     this.lastActionElement = menu?.querySelector<HTMLElement>('summary') ?? button;
     menu?.removeAttribute('open');
@@ -99,6 +101,7 @@ class AccountDirectoryController {
   }
 
   private positionAccountMenu(menu: HTMLDetailsElement): void {
+    // Keep the fixed-position menu inside the viewport and flip it above when needed.
     const trigger = menu.querySelector<HTMLElement>('summary');
     const popover = menu.querySelector<HTMLElement>('.account-menu-popover');
     if (!trigger || !popover) return;
@@ -213,6 +216,7 @@ class AccountDirectoryController {
     if (!targetId) return;
     const input = document.getElementById(targetId);
     if (!(input instanceof HTMLInputElement)) return;
+    // Rejection sampling avoids the modulo bias that would favor some characters.
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%_-';
     const rejectionLimit = 256 - (256 % alphabet.length);
     let password = '';

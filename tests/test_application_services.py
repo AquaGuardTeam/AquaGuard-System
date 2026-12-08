@@ -5,7 +5,10 @@ import pytest
 
 from aquaguard import create_app
 from aquaguard.extensions import db
-from aquaguard.models import Device, Filter, FilterAssessment, MaintenanceRecord, SensorReading, User, ValveEvent
+from aquaguard.models import (
+    Alert, Device, DispensingEvent, Filter, FilterAssessment, MaintenanceRecord,
+    SensorReading, User, ValveEvent,
+)
 from aquaguard.services import AccountManagementService, MaintenanceService
 
 
@@ -107,6 +110,7 @@ def test_account_service_updates_role_status_and_requires_temporary_password_cha
     assert User.query.get(staff.id).must_change_password is False
 
 
+# Apply the migration against an existing schema to catch upgrade-only failures.
 def test_local_sqlite_applies_account_access_migration_to_existing_schema(tmp_path):
     import sqlite3
 
@@ -153,7 +157,10 @@ def test_maintenance_service_replaces_previous_active_filter(app_context):
     assert Filter.query.get(second.id).status == 'active'
 
 
+# Prototype data must work independently from real production records.
 def test_prototype_mode_seeds_dashboard_and_kiosk_records():
+    from aquaguard import _seed_prototype_data
+
     class PrototypeConfig:
         SECRET_KEY = 'prototype-test-secret'
         DATABASE_URL = 'sqlite:///:memory:'
@@ -169,14 +176,117 @@ def test_prototype_mode_seeds_dashboard_and_kiosk_records():
     app = create_app(PrototypeConfig)
     with app.app_context():
         assert len(Device.query.all()) == 1
-        assert len(SensorReading.query.all()) == 8
-        assert len(Filter.query.all()) == 1
-        assert len(FilterAssessment.query.all()) == 1
-        assert len(ValveEvent.query.all()) == 1
+        assert len(SensorReading.query.all()) >= 700
+        assert any(row.validity_status == 'invalid' for row in SensorReading.query.all())
+        assert len(Filter.query.all()) == 3
+        assert len(FilterAssessment.query.all()) == 3
+        assert len(MaintenanceRecord.query.all()) == 4
+        assert len(Alert.query.all()) == 4
+        assert len(DispensingEvent.query.all()) == 42
+        assert len(ValveEvent.query.all()) == 5
+        assert len(User.query.all()) == 1
         latest = SensorReading.query.order_by(SensorReading.timestamp.desc()).first()
-        assert latest.ph == 7.24
-        assert latest.tds_ppm == 42.0
-        assert latest.turbidity_ntu == 1.52
+        assert 6.5 <= latest.ph <= 8.5
+        assert latest.tds_ppm < 50
+        assert latest.turbidity_ntu < 5
+        assert Device.query.first().flow_rate_ml_per_second == 11.0
+        record_counts = (
+            len(SensorReading.query.all()),
+            len(Filter.query.all()),
+            len(FilterAssessment.query.all()),
+            len(MaintenanceRecord.query.all()),
+            len(Alert.query.all()),
+            len(DispensingEvent.query.all()),
+            len(ValveEvent.query.all()),
+            len(User.query.all()),
+        )
+        _seed_prototype_data(app)
+        assert record_counts == (
+            len(SensorReading.query.all()),
+            len(Filter.query.all()),
+            len(FilterAssessment.query.all()),
+            len(MaintenanceRecord.query.all()),
+            len(Alert.query.all()),
+            len(DispensingEvent.query.all()),
+            len(ValveEvent.query.all()),
+            len(User.query.all()),
+        )
+
+
+def test_non_prototype_mode_does_not_seed_demonstration_data():
+    class LiveConfig:
+        SECRET_KEY = 'prototype-test-secret'
+        DATABASE_URL = 'sqlite:///:memory:'
+        PROTOTYPE_MODE = False
+        DEVICE_API_TOKEN = None
+        SUPER_ADMIN_USERNAME = None
+        SUPER_ADMIN_PASSWORD = None
+
+        @classmethod
+        def validate(cls):
+            pass
+
+    app = create_app(LiveConfig)
+    with app.app_context():
+        assert Device.query.all() == []
+        assert SensorReading.query.all() == []
+        assert User.query.all() == []
+
+
+# The isolated prototype database prevents demo rows from reaching live storage.
+def test_prototype_mode_uses_a_separate_database_from_real_records(tmp_path):
+    live_database = tmp_path / 'aquaguard-live.db'
+    prototype_database = tmp_path / 'aquaguard-prototype.db'
+
+    class LiveConfig:
+        SECRET_KEY = 'prototype-isolation-test-secret'
+        DATABASE_URL = f'sqlite:///{live_database.as_posix()}'
+        PROTOTYPE_MODE = False
+        SIMULATE_SENSOR_READINGS = False
+
+        @classmethod
+        def validate(cls):
+            pass
+
+    class PrototypeConfig:
+        SECRET_KEY = 'prototype-isolation-test-secret'
+        DATABASE_URL = f'sqlite:///{live_database.as_posix()}'
+        PROTOTYPE_DATABASE_URL = f'sqlite:///{prototype_database.as_posix()}'
+        PROTOTYPE_MODE = True
+        SIMULATE_SENSOR_READINGS = True
+
+        @classmethod
+        def validate(cls):
+            pass
+
+    live_app = create_app(LiveConfig)
+    with live_app.app_context():
+        live_device = Device(
+            name='real-fountain', location='Real Hall', api_token_hash='real-token-hash',
+        )
+        db.session.add(live_device)
+        db.session.flush()
+        db.session.add(SensorReading(
+            device_id=live_device.id,
+            timestamp=datetime.now(timezone.utc),
+            ph=7.1,
+            tds_ppm=30.0,
+            turbidity_ntu=1.0,
+            validity_status='valid',
+        ))
+        db.session.commit()
+
+    prototype_app = create_app(PrototypeConfig)
+    with prototype_app.app_context():
+        assert len(Device.query.all()) == 1
+        assert Device.query.first().name == 'SBH-Fountain-01'
+        assert len(SensorReading.query.all()) >= 700
+
+    live_app_after_prototype = create_app(LiveConfig)
+    with live_app_after_prototype.app_context():
+        assert len(Device.query.all()) == 1
+        assert Device.query.first().name == 'real-fountain'
+        assert len(SensorReading.query.all()) == 1
 
 
 def test_maintenance_service_marks_replaced_filter_and_records_service(app_context):

@@ -15,6 +15,7 @@ def _mock_response(monkeypatch, payload):
     return urlopen
 
 
+# Worker JSON can only preserve integers within JavaScript's exact range.
 def test_generated_ids_are_exactly_representable_in_worker_json():
     identifier = Device().id
 

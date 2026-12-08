@@ -7,31 +7,42 @@
     <a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt="AquaGuard"><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a>
     <nav aria-label="Main navigation">
       <a href="{{ url_for('web.dashboard') }}"><i class="fa-solid fa-chart-line"></i><span>Overview</span></a>
+      <a href="{{ url_for('web.analytics_page') }}"><i class="fa-solid fa-chart-column"></i><span>Analytics</span></a>
       <a class="active" href="{{ url_for('web.readings_page') }}" aria-current="page"><i class="fa-solid fa-droplet"></i><span>Readings</span></a>
+      {% if current_user.role in ('super_admin', 'admin') %}<a href="{{ url_for('web.dispensing_page') }}"><i class="fa-solid fa-glass-water"></i><span>Dispensing</span></a>{% endif %}
       {% if current_user.is_administrator %}<a href="{{ url_for('web.maintenance_page') }}"><i class="fa-solid fa-screwdriver-wrench"></i><span>Maintenance</span></a>{% endif %}
-      <a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span></a>
+      <a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span>{% if unresolved_alert_count %}<span class="nav-alert-count" aria-label="{{ unresolved_alert_count }} unresolved alerts">{{ unresolved_alert_count }}</span>{% endif %}</a>
       {% if current_user.is_super_admin %}<a href="{{ url_for('web.manage_users') }}"><i class="fa-solid fa-user-shield"></i><span>Accounts</span></a>{% endif %}
     </nav>
     <a class="sidebar-user" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><span class="avatar">{{ current_user.username[0]|upper }}</span><span><strong>{{ current_user.username }}</strong><small>{{ current_user.role|replace('_', ' ')|title }}</small></span><i class="fa-solid fa-arrow-right-from-bracket"></i></a>
   </aside>
 
-  <main class="workspace inner-workspace" id="main-content">
-    <header class="workspace-header"><div><p class="eyebrow">Saint Benedict Hall · Fountain station</p><h1>Readings</h1></div><span class="page-context" id="reading-count">{{ readings|length }} record{% if readings|length != 1 %}s{% endif %}</span></header>
+  <main class="workspace" id="main-content">
+    <header class="topbar"><div class="page-title"><p class="eyebrow">Sensor readings and history</p><h1>Readings</h1></div><div class="topbar-actions"><span class="live-status {{ global_device_status }}"><i></i>Device {{ global_device_status|title }}</span><span class="kiosk-state-badge {{ 'maintenance' if kiosk_maintenance_mode else 'active' }}" data-kiosk-state>Kiosk: {{ 'Maintenance Mode' if kiosk_maintenance_mode else 'Active' }}</span></div></header>
 
+    {# Latest values provide a quick check before the history table. #}
     <section class="page-summary three-column">
-      <article><span class="summary-icon"><i class="fa-solid fa-vial"></i></span><div><small>pH</small><strong data-current-reading="ph">{% if readings %}{{ '%.2f'|format(readings[0].ph) }}{% else %}—{% endif %}</strong></div></article>
-      <article><span class="summary-icon"><i class="fa-solid fa-water"></i></span><div><small>TDS</small><strong><span data-current-reading="tds_ppm">{% if readings %}{{ '%.1f'|format(readings[0].tds_ppm) }}{% else %}—{% endif %}</span> ppm</strong></div></article>
-      <article><span class="summary-icon"><i class="fa-solid fa-droplet"></i></span><div><small>Turbidity</small><strong><span data-current-reading="turbidity_ntu">{% if readings %}{{ '%.2f'|format(readings[0].turbidity_ntu) }}{% else %}—{% endif %}</span> NTU</strong></div></article>
+      <article><span class="summary-icon"><i class="fa-solid fa-vial" aria-hidden="true"></i></span><span class="summary-label">pH</span><strong data-current-reading="ph">{% if latest_reading %}{{ '%.2f'|format(latest_reading.ph) }}{% else %}—{% endif %}</strong><small class="latest-reading-time">{% if latest_reading_timestamp %}Latest reading · {{ latest_reading_timestamp.strftime('%d %b %Y · %I:%M %p') }}{% else %}No reading timestamp{% endif %}</small></article>
+      <article><span class="summary-icon"><i class="fa-solid fa-water" aria-hidden="true"></i></span><span class="summary-label">TDS</span><strong><span data-current-reading="tds_ppm">{% if latest_reading %}{{ '%.1f'|format(latest_reading.tds_ppm) }}{% else %}—{% endif %}</span> ppm</strong><small class="latest-reading-time">{% if latest_reading_timestamp %}Latest reading · {{ latest_reading_timestamp.strftime('%d %b %Y · %I:%M %p') }}{% else %}No reading timestamp{% endif %}</small></article>
+      <article><span class="summary-icon"><i class="fa-solid fa-droplet" aria-hidden="true"></i></span><span class="summary-label">Turbidity</span><strong><span data-current-reading="turbidity_ntu">{% if latest_reading %}{{ '%.2f'|format(latest_reading.turbidity_ntu) }}{% else %}—{% endif %}</span> NTU</strong><small class="latest-reading-time">{% if latest_reading_timestamp %}Latest reading · {{ latest_reading_timestamp.strftime('%d %b %Y · %I:%M %p') }}{% else %}No reading timestamp{% endif %}</small></article>
     </section>
 
+    {# Filtered history stays on-page; exports use the server-side report. #}
     <section class="panel table-panel">
-      <header class="table-header"><div><h2>Reading history</h2></div></header>
+      <header class="table-header data-card-header"><div><h2>Reading history</h2><span class="page-context" id="reading-count">{{ readings|length }} record{% if readings|length != 1 %}s{% endif %}</span></div><div class="export-group" aria-label="Export reading history"><a class="export-action" href="{{ url_for('web.export_report', report='readings', file_format='csv') }}"><i class="fa-solid fa-file-csv" aria-hidden="true"></i>CSV</a><a class="export-action" href="{{ url_for('web.export_report', report='readings', file_format='pdf') }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i>PDF</a></div></header>
+      <form class="reading-filters data-filter-toolbar" id="reading-filters">
+        <div><label for="reading-from">From</label><input id="reading-from" type="date"></div>
+        <div><label for="reading-to">To</label><input id="reading-to" type="date"></div>
+        <div><label for="reading-validity">Validity</label><select id="reading-validity"><option value="all">All</option><option value="valid">Valid</option><option value="invalid">Invalid</option></select></div>
+        <button type="reset" class="filter-reset dashboard-secondary-button">Clear filters</button>
+      </form>
       <div class="page-table-wrap">
         <table class="data-table"><thead><tr><th>Date and time</th><th>pH</th><th>TDS</th><th>Turbidity</th><th>Status</th></tr></thead><tbody>
           {% for reading in readings %}<tr><td>{{ reading.timestamp.strftime('%d %b %Y · %H:%M') }}</td><td><strong>{{ '%.2f'|format(reading.ph) }}</strong></td><td><strong>{{ '%.1f'|format(reading.tds_ppm) }}</strong> ppm</td><td><strong>{{ '%.2f'|format(reading.turbidity_ntu) }}</strong> NTU</td><td><span class="record-status active">{{ reading.validity_status|title }}</span></td></tr>{% endfor %}
         </tbody></table>
       </div>
       <div class="empty-state" id="reading-empty" {% if readings %}hidden{% endif %}><i class="fa-solid fa-chart-line"></i><strong>No readings available</strong></div>
+      <footer class="reading-pagination"><span id="reading-page-status" aria-live="polite">Page 1</span><div><button class="dashboard-secondary-button" type="button" id="reading-previous" disabled>Previous</button><button class="dashboard-secondary-button" type="button" id="reading-next" disabled>Next</button></div></footer>
     </section>
   </main>
 </div>

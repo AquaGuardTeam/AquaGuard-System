@@ -1,3 +1,4 @@
+# Keep account provisioning on the trusted server instead of the web surface.
 import argparse
 import getpass
 import sys

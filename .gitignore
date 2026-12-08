@@ -47,9 +47,4 @@ dist/
 *.egg-info/
 node_modules/
 
-# ESP32 / firmware
-*.bin
-*.elf
-firmware/**/.pio/
-firmware/**/build/
 cloudflared.exe

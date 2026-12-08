@@ -1,3 +1,4 @@
+-- Base schema: station identity, accounts, readings, maintenance, alerts, and controls.
 CREATE TABLE IF NOT EXISTS devices (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL,

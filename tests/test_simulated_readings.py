@@ -49,12 +49,13 @@ def test_prototype_stream_updates_api_without_persisting_simulated_readings():
     assert dashboard.status_code == 200
     assert kiosk.status_code == 200
     assert dashboard.get_json()['reading']['timestamp']
-    assert len(dashboard.get_json()['history']) > stored_count
+    assert 60 <= len(dashboard.get_json()['history']) <= 80
     assert kiosk.get_json()['timestamp']
     with app.app_context():
         assert len(SensorReading.query.all()) == stored_count
 
 
+# Demonstration streams must be disabled when prototype mode is off.
 def test_simulation_is_off_when_prototype_mode_is_disabled():
     class LiveConfig:
         SECRET_KEY = 'live-mode-test-secret'

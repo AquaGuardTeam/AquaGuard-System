@@ -7,25 +7,92 @@
     <a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt="AquaGuard"><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a>
     <nav aria-label="Main navigation">
       <a href="{{ url_for('web.dashboard') }}"><i class="fa-solid fa-chart-line"></i><span>Overview</span></a>
+      <a href="{{ url_for('web.analytics_page') }}"><i class="fa-solid fa-chart-column"></i><span>Analytics</span></a>
       <a href="{{ url_for('web.readings_page') }}"><i class="fa-solid fa-droplet"></i><span>Readings</span></a>
+      {% if current_user.role in ('super_admin', 'admin') %}<a href="{{ url_for('web.dispensing_page') }}"><i class="fa-solid fa-glass-water"></i><span>Dispensing</span></a>{% endif %}
       {% if current_user.is_administrator %}<a href="{{ url_for('web.maintenance_page') }}"><i class="fa-solid fa-screwdriver-wrench"></i><span>Maintenance</span></a>{% endif %}
-      <a class="active" href="{{ url_for('web.alerts_page') }}" aria-current="page"><i class="fa-solid fa-bell"></i><span>Alerts</span></a>
+      <a class="active" href="{{ url_for('web.alerts_page') }}" aria-current="page"><i class="fa-solid fa-bell"></i><span>Alerts</span>{% if unresolved_alert_count %}<span class="nav-alert-count" aria-label="{{ unresolved_alert_count }} unresolved alerts">{{ unresolved_alert_count }}</span>{% endif %}</a>
       {% if current_user.is_super_admin %}<a href="{{ url_for('web.manage_users') }}"><i class="fa-solid fa-user-shield"></i><span>Accounts</span></a>{% endif %}
     </nav>
     <a class="sidebar-user" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><span class="avatar">{{ current_user.username[0]|upper }}</span><span><strong>{{ current_user.username }}</strong><small>{{ current_user.role|replace('_', ' ')|title }}</small></span><i class="fa-solid fa-arrow-right-from-bracket"></i></a>
   </aside>
 
-  <main class="workspace inner-workspace" id="main-content">
-    <header class="workspace-header"><div><p class="eyebrow">Saint Benedict Hall · Fountain station</p><h1>Alerts</h1></div><span class="page-context">{{ alerts|length }} alert{% if alerts|length != 1 %}s{% endif %}</span></header>
+  <main class="workspace" id="main-content">
+    <header class="topbar"><div class="page-title"><p class="eyebrow">Review and resolve system alerts</p><h1>Alerts</h1></div><div class="topbar-actions"><span class="live-status {{ global_device_status }}"><i></i>Device {{ global_device_status|title }}</span><span class="kiosk-state-badge {{ 'maintenance' if kiosk_maintenance_mode else 'active' }}" data-kiosk-state>Kiosk: {{ 'Maintenance Mode' if kiosk_maintenance_mode else 'Active' }}</span></div></header>
 
+    <section class="kpi-grid" aria-label="Alert summary">
+      <article class="kpi-card"><span class="alert-kpi-icon unresolved"><i class="fa-solid fa-bell" aria-hidden="true"></i></span><span class="summary-label">Unresolved</span><strong>{{ summary.unresolved }}</strong></article>
+      <article class="kpi-card"><span class="alert-kpi-icon critical"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></span><span class="summary-label">Critical</span><strong>{{ summary.critical }}</strong></article>
+      <article class="kpi-card"><span class="alert-kpi-icon warning"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i></span><span class="summary-label">Warning</span><strong>{{ summary.warning }}</strong></article>
+      <article class="kpi-card"><span class="alert-kpi-icon invalid" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v6m0 4h.01" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg></span><span class="summary-label">Invalid readings</span><strong>{{ summary.invalid_readings }}</strong></article>
+    </section>
+
+    {# The table is both the alert queue and resolution entry point. #}
     <section class="panel table-panel alerts-page-panel">
-      <header class="table-header"><div><h2>Alert history</h2></div></header>
+      <header class="table-header data-card-header"><div><h2>Alert history</h2><span class="page-context">{{ alerts|length }} alerts</span></div>
+        <div class="export-group" aria-label="Export alert history"><a class="export-action" href="{{ url_for('web.export_report', report='alerts', file_format='csv') }}?severity={{ selected_severity }}&amp;status={{ selected_status }}"><i class="fa-solid fa-file-csv" aria-hidden="true"></i>CSV</a><a class="export-action" href="{{ url_for('web.export_report', report='alerts', file_format='pdf') }}?severity={{ selected_severity }}&amp;status={{ selected_status }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i>PDF</a></div>
+      </header>
+      <div class="alert-filter-toolbar data-filter-toolbar">
+        <form class="alert-filters" method="get">
+          <label class="alert-filter-field"><span>Severity</span><select name="severity"><option value="all" {% if selected_severity == 'all' %}selected{% endif %}>All</option><option value="critical" {% if selected_severity == 'critical' %}selected{% endif %}>Critical</option><option value="warning" {% if selected_severity == 'warning' %}selected{% endif %}>Warning</option></select></label>
+          <label class="alert-filter-field"><span>Status</span><select name="status"><option value="unresolved" {% if selected_status == 'unresolved' %}selected{% endif %}>Unresolved</option><option value="acknowledged" {% if selected_status == 'acknowledged' %}selected{% endif %}>Acknowledged</option><option value="resolved" {% if selected_status == 'resolved' %}selected{% endif %}>Resolved</option><option value="all" {% if selected_status == 'all' %}selected{% endif %}>All</option></select></label>
+          <button class="dashboard-secondary-button" type="submit">Filter</button>
+        </form>
+      </div>
       {% if alerts %}
       <div class="alert-list">
-        {% for alert in alerts %}<article class="alert-entry"><span class="alert-dot {{ alert.severity }}"></span><div><strong>{{ alert.message }}</strong><small>{{ alert.created_at.strftime('%d %b %Y · %H:%M') }} · {{ alert.status|title }}</small></div><span class="severity severity-{{ alert.severity }}">{{ alert.severity|title }}</span></article>{% endfor %}
+        {% for alert in alerts %}
+        <article class="alert-entry">
+          <span class="alert-dot {{ alert.severity }}" aria-hidden="true"></span>
+          <div class="alert-entry-copy">
+            <strong>{{ alert.message }}</strong>
+            <small data-alert-row-meta data-alert-created-at="{{ alert.created_at.isoformat() }}" data-alert-status="{{ alert.status }}">{{ alert.status|title }}</small>
+          </div>
+          <div class="alert-entry-actions">
+            <span class="severity severity-{{ alert.severity }}">{{ alert.severity|title }}</span>
+            {% if alert.status != 'resolved' %}
+            <button class="alert-action-button" type="button" data-alert-modal-open
+                    data-alert-id="{{ alert.id }}"
+                    data-alert-message="{{ alert.message }}"
+                    data-alert-severity="{{ alert.severity }}"
+                    data-alert-created-at="{{ alert.created_at.isoformat() }}"
+                    data-alert-status="{{ alert.status }}"
+                    data-alert-notes="{{ alert.resolution_notes or '' }}">
+              <i class="fa-solid fa-clipboard-check" aria-hidden="true"></i><span>Update alert</span>
+            </button>
+            {% endif %}
+          </div>
+        </article>
+        {% endfor %}
       </div>
       {% else %}<div class="empty-state"><i class="fa-solid fa-shield-halved"></i><strong>No recent alerts</strong></div>{% endif %}
     </section>
   </main>
 </div>
+  {# Resolution requires a corrective note for the audit trail. #}
+<dialog class="maintenance-dialog alert-resolution-dialog" id="alert-resolution-dialog" aria-labelledby="alert-resolution-title">
+  <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close alert action"><i class="fa-solid fa-xmark"></i></button></form>
+  <header class="dialog-header">
+    <span class="card-kicker">Alert workflow</span>
+    <h2 id="alert-resolution-title">Update alert</h2>
+    <p class="alert-dialog-subtitle">Review the alert details and record any corrective action taken.</p>
+  </header>
+  <form method="post" id="alert-resolution-form" class="maintenance-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" id="alert-resolution-status" name="status" value="acknowledged">
+    <section class="alert-details-box" aria-label="Alert details">
+      <div class="alert-details-heading">
+        <span class="severity" data-alert-severity></span>
+        <span class="alert-detail-status" data-alert-status></span>
+      </div>
+      <p class="alert-details-message" data-alert-message></p>
+      <p class="alert-details-time"><i class="fa-regular fa-clock" aria-hidden="true"></i><span data-alert-created-at></span></p>
+      <div class="alert-existing-notes" data-alert-existing-notes hidden>
+        <strong>Existing corrective notes</strong>
+        <p data-alert-notes></p>
+      </div>
+    </section>
+    <div class="field"><label for="alert-resolution-notes">Corrective action taken</label><textarea id="alert-resolution-notes" name="resolution_notes" rows="4" maxlength="1000" required placeholder="Add a short note describing what was checked or changed"></textarea><small class="field-hint">This note is kept with the alert history.</small></div>
+    <div class="dialog-actions"><button class="maintenance-action cancel-action" type="button" data-close-dialog>Cancel</button><button class="maintenance-action secondary-action" type="button" data-alert-submit="acknowledged"><i class="fa-solid fa-eye" aria-hidden="true"></i>Acknowledge</button><button class="maintenance-action primary-action" type="button" data-alert-submit="resolved"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>Resolve alert</button></div>
+  </form>
+</dialog>
 {% endblock %}

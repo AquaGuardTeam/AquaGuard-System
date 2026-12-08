@@ -14,6 +14,7 @@ THIN = Side(style="thin", color="DDE6EC")
 BORDER = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
 
 
+# Sheet reset helpers keep regenerated progress reports consistent.
 def clear_sheet(sheet):
     for merged in list(sheet.merged_cells.ranges):
         sheet.unmerge_cells(str(merged))
@@ -58,6 +59,7 @@ def style_table(sheet, start_row, end_row, end_column):
             cell.alignment = Alignment(vertical="top", wrap_text=True)
 
 
+# Rebuild the tracker in-place so old values and merges cannot leak into the report.
 scope = wb["Scope & Progress Tracker"]
 clear_sheet(scope)
 style_title(scope, "AQUAGUARD — SYSTEM SCOPE AND IMPLEMENTATION PROGRESS TRACKER", 6)
@@ -69,6 +71,7 @@ for column, value in enumerate([
     scope.cell(4, column, value)
 style_header_row(scope, 4)
 
+# Role and functional totals are explicit so changes are easy to review in the workbook.
 role_rows = [
     ("A. Super Administrator", None),
     ("Create and manage administrator and maintenance accounts", 1, 1, 0, 1, "Secure terminal provisioning and staff-account page"),

@@ -19,6 +19,7 @@ def create_test_app():
     return create_app(TestConfig)
 
 
+# Validate persistence and classification as one service-level transaction.
 def test_reading_service_persists_valid_reading_and_assessment():
     app = create_test_app()
     with app.app_context():
@@ -60,6 +61,7 @@ def test_reading_service_rejects_out_of_range_data_and_records_alert():
         assert alert.alert_type == 'invalid_reading'
 
 
+# Critical readings must trigger the safety valve action immediately.
 def test_reading_service_closes_valve_for_critical_condition():
     app = create_test_app()
     with app.app_context():

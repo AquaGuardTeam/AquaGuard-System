@@ -2,6 +2,7 @@ from aquaguard.models import MaintenanceRecord, ValveEvent
 
 
 class AccountManagementService:
+    # Enforce account rules and protect the administrator audit trail.
     ALLOWED_ROLES = frozenset({'super_admin', 'admin', 'maintenance'})
 
     def __init__(self, session, user_model):
@@ -10,6 +11,7 @@ class AccountManagementService:
 
     def create_account(self, username: str, password: str, role: str,
                        must_change_password: bool = False):
+        # Create an authorized account with a hashed password.
         username = username.strip()
         if len(username) < 3:
             raise ValueError('Username must contain at least 3 characters.')
@@ -32,6 +34,7 @@ class AccountManagementService:
         return account
 
     def list_accounts(self):
+        # Keep account listings deterministic by username.
         return (
             self._session.query(self._user_model)
             .order_by(self._user_model.username.asc())
@@ -39,6 +42,7 @@ class AccountManagementService:
         )
 
     def delete_account(self, account_id: int, requesting_user_id: int):
+        # Delete only an account with no own activity or protected-admin status.
         account = self._session.get(self._user_model, account_id)
         if not account:
             raise ValueError('That account no longer exists.')
@@ -65,6 +69,7 @@ class AccountManagementService:
         return account
 
     def update_role(self, account_id: int, role: str, requesting_user_id: int):
+        # Change a manageable staff role without allowing self changes.
         if role not in ('admin', 'maintenance'):
             raise ValueError('Select a valid administrator or maintenance role.')
         account = self._get_managed_account(account_id, requesting_user_id)
@@ -74,6 +79,7 @@ class AccountManagementService:
         return account
 
     def set_account_active(self, account_id: int, is_active: bool, requesting_user_id: int):
+        # Disable or re-enable staff while retaining the last-admin safeguard.
         account = self._get_managed_account(account_id, requesting_user_id)
         if not is_active and account.role == 'super_admin' and account.is_active:
             active_super_admins = self._session.query(self._user_model).filter_by(
@@ -88,6 +94,7 @@ class AccountManagementService:
         return account
 
     def reset_password(self, account_id: int, password: str, requesting_user_id: int):
+        # Set a temporary password that must be changed at next login.
         if len(password) < 12:
             raise ValueError('Temporary password must contain at least 12 characters.')
         account = self._get_managed_account(account_id, requesting_user_id)
@@ -98,6 +105,7 @@ class AccountManagementService:
         return account
 
     def change_password(self, account_id: int, password: str, confirmation: str):
+        # Replace a temporary password after confirming it and preventing reuse.
         if len(password) < 12:
             raise ValueError('Password must contain at least 12 characters.')
         if password != confirmation:
@@ -114,6 +122,7 @@ class AccountManagementService:
         return account
 
     def _get_managed_account(self, account_id: int, requesting_user_id: int):
+        # Apply shared safeguards before account changes.
         account = self._session.get(self._user_model, account_id)
         if not account:
             raise ValueError('That account no longer exists.')

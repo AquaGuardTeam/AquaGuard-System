@@ -1,3 +1,4 @@
+# WSGI hosts load the shared app object created in this module.
 import sys
 from pathlib import Path
 

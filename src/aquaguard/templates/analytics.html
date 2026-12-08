@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}Analytics | AquaGuard{% endblock %}
+{% block styles %}<link data-page-style href="{{ url_for('static', filename='css/dashboard.css') }}?v=11" rel="stylesheet">{% endblock %}
+{% block body %}
+<div class="app-shell dashboard-shell analytics-shell" data-refresh-url="{{ url_for('api.dashboard_data') }}">
+  <header class="mobile-app-header"><a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt=""><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a><a class="mobile-header-logout" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i><span>Log out</span></a></header>
+  <aside class="sidebar">
+    <a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt="AquaGuard"><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a>
+    <nav aria-label="Main navigation">
+      <a href="{{ url_for('web.dashboard') }}"><i class="fa-solid fa-chart-line"></i><span>Overview</span></a>
+      <a class="active" href="{{ url_for('web.analytics_page') }}" aria-current="page"><i class="fa-solid fa-chart-column"></i><span>Analytics</span></a>
+      <a href="{{ url_for('web.readings_page') }}"><i class="fa-solid fa-droplet"></i><span>Readings</span></a>
+      <a href="{{ url_for('web.dispensing_page') }}"><i class="fa-solid fa-glass-water"></i><span>Dispensing</span></a>
+      {% if current_user.is_administrator %}<a href="{{ url_for('web.maintenance_page') }}"><i class="fa-solid fa-screwdriver-wrench"></i><span>Maintenance</span></a>{% endif %}
+      <a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span>{% if unresolved_alert_count %}<span class="nav-alert-count" aria-label="{{ unresolved_alert_count }} unresolved alerts">{{ unresolved_alert_count }}</span>{% endif %}</a>
+      {% if current_user.is_super_admin %}<a href="{{ url_for('web.manage_users') }}"><i class="fa-solid fa-user-shield"></i><span>Accounts</span></a>{% endif %}
+    </nav>
+    <a class="sidebar-user" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><span class="avatar">{{ current_user.username[0]|upper }}</span><span><strong>{{ current_user.username }}</strong><small>{{ current_user.role|replace('_', ' ')|title }}</small></span><i class="fa-solid fa-arrow-right-from-bracket"></i></a>
+  </aside>
+
+  <main class="workspace" id="main-content">
+    <header class="topbar">
+      <div class="page-title"><p class="eyebrow">Serving trends and water quality</p><h1>Analytics</h1></div>
+      <div class="topbar-actions"><span class="live-status {{ device_status }}" id="device-status"><i></i>Device {{ device_status|title }}</span><span class="kiosk-state-badge {{ 'maintenance' if kiosk_maintenance_mode else 'active' }}" data-kiosk-state>Kiosk: {{ 'Maintenance Mode' if kiosk_maintenance_mode else 'Active' }}</span></div>
+    </header>
+
+    <section class="analytics-filter-bar" aria-label="Analytics filters">
+      <div class="filter-control" role="group" aria-label="Analytics timeframe">
+        <span>Timeframe</span>
+        <div class="timeframe-control"><button type="button" data-history-hours="24" aria-pressed="true">24H</button><button type="button" data-history-hours="168" aria-pressed="false">7D</button><button type="button" data-history-hours="720" aria-pressed="false">30D</button></div>
+      </div>
+      <div class="filter-control" role="group" aria-label="Water dispensing mode">
+        <span>Water mode</span>
+        <div class="timeframe-control"><button type="button" data-analytics-mode="all" aria-pressed="true">All</button><button type="button" data-analytics-mode="cold" aria-pressed="false">Cold</button><button type="button" data-analytics-mode="room_temperature" aria-pressed="false">Room Temperature</button></div>
+      </div>
+    </section>
+
+    <section class="analytics-summary-grid" aria-label="Serving impact summary">
+      <article><span class="summary-icon"><i class="fa-solid fa-glass-water" aria-hidden="true"></i></span><span class="summary-label">Completed servings</span><strong id="dispense-session-count">{{ completed_servings }}</strong><small>Recorded sessions</small></article>
+      <article><span class="summary-icon"><i class="fa-solid fa-droplet" aria-hidden="true"></i></span><span class="summary-label">Estimated volume</span><strong id="dispense-volume">{{ '0.00 L' if flow_rate_ml_per_second > 0 and completed_servings == 0 else 'Not calibrated' }}</strong><small id="dispense-calibration-note">{{ 'At %.1f mL/s'|format(flow_rate_ml_per_second) if flow_rate_ml_per_second > 0 else 'Configure pump flow rate in Maintenance' }}</small></article>
+      <article><span class="summary-icon"><i class="fa-solid fa-bottle-water" aria-hidden="true"></i></span><span class="summary-label">500 mL bottle equivalents</span><strong id="bottles-saved">{{ '0' if flow_rate_ml_per_second > 0 and completed_servings == 0 else 'Not calibrated' }}</strong><small>Estimated plastic bottles avoided</small></article>
+    </section>
+
+    {# Summarize monitored parameters against the configured limits. #}
+    <section class="water-condition-card {{ 'within-limits' if reading and water_status.ph and water_status.tds and water_status.turbidity else 'restricted' }}" data-water-condition aria-labelledby="water-condition-title">
+      <div class="water-condition-heading"><span class="condition-icon"><i class="fa-solid {{ 'fa-circle-check' if reading and water_status.ph and water_status.tds and water_status.turbidity else 'fa-triangle-exclamation' }}" aria-hidden="true"></i></span><div><span class="card-kicker">Post-filtration water condition</span><h2 id="water-condition-title" data-water-condition-label>{{ 'Within Normal Operating Limits — Ready for Dispensing' if reading and water_status.ph and water_status.tds and water_status.turbidity else 'Warning / Critical — Dispensing Restricted' }}</h2></div></div>
+      <div class="water-indicators">
+        <article class="{{ 'normal' if water_status.ph else 'outside-normal' }}" data-water-indicator="ph"><div class="water-indicator-head"><span>pH</span><span class="water-indicator-status {{ 'outside-normal' if not water_status.ph }}" data-indicator-status>{{ 'Normal' if water_status.ph else 'Warning' }}</span></div><strong data-indicator-value>{{ '%.2f'|format(reading.ph) if reading else 'No reading' }}</strong><small>Ref: 6.5–8.5</small></article>
+        <article class="{{ 'normal' if water_status.tds else 'outside-normal' }}" data-water-indicator="tds"><div class="water-indicator-head"><span>TDS</span><span class="water-indicator-status {{ 'outside-normal' if not water_status.tds }}" data-indicator-status>{{ 'Normal' if water_status.tds else 'Warning' }}</span></div><strong data-indicator-value>{{ '%.1f ppm'|format(reading.tds_ppm) if reading else 'No reading' }}</strong><small>Limit: &lt; 50 ppm</small></article>
+        <article class="{{ 'normal' if water_status.turbidity else 'outside-normal' }}" data-water-indicator="turbidity"><div class="water-indicator-head"><span>Turbidity</span><span class="water-indicator-status {{ 'outside-normal' if not water_status.turbidity }}" data-indicator-status>{{ 'Normal' if water_status.turbidity else 'Warning' }}</span></div><strong data-indicator-value>{{ '%.2f NTU'|format(reading.turbidity_ntu) if reading else 'No reading' }}</strong><small>Limit: &lt; 5 NTU</small></article>
+      </div>
+      <p class="water-condition-disclaimer">Indicates post-filtration physicochemical condition only; does not certify microbiological potability.</p>
+    </section>
+
+    {# Separate panels cover sensor trends and dispensing behavior. #}
+    <section class="analytics-charts-grid" aria-label="Usage analytics">
+      <article class="panel usage-panel"><div class="panel-head"><div><h2>Hourly demand</h2><span class="period-label">Selected timeframe · Asia/Manila</span></div></div><div class="usage-axis-labels"><span>Peak: <strong data-hourly-peak>0</strong></span><span>Count per hour</span></div><div class="usage-bars" id="hourly-usage-bars" role="img" aria-label="Hourly dispensing frequency"></div><div class="usage-empty" data-usage-empty="hourly" hidden><i class="fa-solid fa-chart-column" aria-hidden="true"></i><strong>No completed servings</strong><span>Hourly demand will appear after a serving is recorded.</span></div></article>
+      <article class="panel usage-panel"><div class="panel-head"><div><h2>Daily demand</h2><span class="period-label" data-daily-period>Past 24 hours · Asia/Manila</span></div></div><div class="usage-axis-labels"><span>Peak: <strong data-daily-peak>0</strong></span><span>Servings per day</span></div><div class="usage-bars daily-bars" id="daily-usage-bars" role="img" aria-label="Daily dispensing frequency"></div><div class="usage-empty" data-usage-empty="daily" hidden><i class="fa-solid fa-chart-column" aria-hidden="true"></i><strong>No completed servings</strong><span>Daily demand will appear after a serving is recorded.</span></div></article>
+      <article class="panel mode-panel"><div class="panel-head"><div><h2>Temperature mix</h2><span class="period-label" id="temperature-mix-total">0 completed servings</span></div></div><div class="mode-breakdown"><div><span>Cold</span><div class="mode-value"><strong id="cold-usage-count">0</strong><small id="cold-usage-percent">0%</small></div><div class="mode-track"><span id="cold-usage-bar"></span></div></div><div><span>Room temperature</span><div class="mode-value"><strong id="room-usage-count">0</strong><small id="room-usage-percent">0%</small></div><div class="mode-track"><span id="room-usage-bar"></span></div></div></div></article>
+    </section>
+
+    <article class="panel chart-panel analytics-sensor-panel">
+      <div class="panel-head analytics-chart-head"><div><h2>Sensor history</h2><span class="period-label" data-history-period>Past 24 hours</span></div><div class="sensor-chart-key"><div class="legend" aria-label="Chart series"><span class="tds"></span>TDS <span class="turb"></span>Turbidity</div><div class="threshold-legend"><span>TDS warning: 50 ppm</span><span>Turbidity warning: 5 NTU</span></div></div></div>
+      <div class="chart-wrap analytics-chart-wrap"><canvas id="trend-chart" data-history="{{ history_data|tojson|forceescape }}" role="img" aria-label="Sensor values over time. Hover to inspect timestamp, pH, TDS, turbidity, and condition." {% if not history_data %}hidden{% endif %}></canvas><div class="chart-tooltip" id="chart-tooltip" role="status" hidden></div><div class="chart-empty" id="chart-empty" {% if history_data %}hidden{% endif %}><i class="fa-solid fa-chart-line"></i><strong data-chart-empty-label>No readings in the past 24 hours</strong></div></div>
+    </article>
+  </main>
+</div>
+{% endblock %}

@@ -15,29 +15,47 @@ from aquaguard.models import (
 
 @dataclass(frozen=True)
 class ReadingIngestionResult:
+    # Return what the ingestion endpoint should report to the caller.
     reading_id: int
     accepted: bool
     condition: Optional[str] = None
     trend_summary: Optional[str] = None
+    duplicate: bool = False
 
 
 class ReadingIngestionService:
+    # Validate readings, persist assessments, and issue critical alerts.
     def __init__(self, session, classifier=None, clock=None):
         self._session = session
         self._classifier = classifier or ConditionClassifier()
         self._clock = clock or (lambda: datetime.now(timezone.utc))
 
     def ingest(self, device: Device, ph: float, tds_ppm: float,
-               turbidity_ntu: float, timestamp: datetime) -> ReadingIngestionResult:
+               turbidity_ntu: float, timestamp: datetime, source_id=None,
+               allow_historical=False) -> ReadingIngestionResult:
+        # Deduplicate source IDs, reject stale or invalid samples, and assess valid readings.
         if timestamp.tzinfo is None:
             timestamp = timestamp.replace(tzinfo=timezone.utc)
 
-        stale_seconds = abs((self._clock() - timestamp).total_seconds())
+        if source_id:
+            existing = (self._session.query(SensorReading)
+                        .filter_by(device_id=device.id, source_id=source_id).first())
+            if existing:
+                return ReadingIngestionResult(
+                    reading_id=existing.id,
+                    accepted=True,
+                    duplicate=True,
+                )
+
+        age_seconds = (self._clock() - timestamp).total_seconds()
+        timestamp_valid = age_seconds >= -timedelta(minutes=5).total_seconds()
+        if not allow_historical:
+            timestamp_valid = timestamp_valid and age_seconds <= timedelta(minutes=5).total_seconds()
         valid = (
             0 <= ph <= 14
             and 0 <= tds_ppm <= 1000
             and 0 <= turbidity_ntu <= 100
-            and stale_seconds <= timedelta(minutes=5).total_seconds()
+            and timestamp_valid
         )
 
         reading = SensorReading(
@@ -47,6 +65,7 @@ class ReadingIngestionService:
             tds_ppm=tds_ppm,
             turbidity_ntu=turbidity_ntu,
             validity_status='valid' if valid else 'invalid',
+            source_id=source_id,
         )
         self._session.add(reading)
 

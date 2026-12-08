@@ -4,7 +4,7 @@ AquaGuard is an IoT-based post-filtration water-monitoring, dispensing, and filt
 
 ## Stack
 
-- ESP32 firmware: C/C++ using the Arduino framework
+- ESP32 kiosk firmware: maintained separately in the sibling AquaGuard Kiosk project
 - Backend: Python Flask REST API, served with Gunicorn in a Cloudflare Container
 - Hosting and routing: Cloudflare Workers, configured with Wrangler
 - Production database: Cloudflare D1
@@ -18,7 +18,6 @@ AquaGuard is an IoT-based post-filtration water-monitoring, dispensing, and filt
 - `src/worker/` contains the Wrangler Worker and D1 gateway.
 - `public/static/` contains assets served by Flask, including compiled frontend JavaScript.
 - `migrations/` contains the SQL migrations shared by local SQLite and D1.
-- `firmware/esp32/` contains the ESP32 sketch and its hardware configuration.
 - `scripts/` contains command-line utilities, including staff-account management.
 - `tests/` contains the Python tests.
 
@@ -34,7 +33,7 @@ python run.py
 
 Set a unique `SECRET_KEY` and provision the initial super administrator with `SUPER_ADMIN_USERNAME` and `SUPER_ADMIN_PASSWORD` in the private local `.env` file. Do not commit `.env`. The local app uses SQLite and applies numbered SQL migrations from `migrations/` on startup.
 
-The public kiosk is available at `http://127.0.0.1:5000/kiosk`. For local interface demonstrations, set `PROTOTYPE_MODE=true` and `SIMULATE_SENSOR_READINGS=true` in `.env` to add sample device metadata and an automatically changing pH/TDS/turbidity stream to the dashboard, readings page, and kiosk. The changing stream is generated in memory and is never written to sensor, alert, or maintenance records. Initial sample records may be seeded into an empty local database when prototype mode starts. Set `SIMULATE_SENSOR_READINGS=false` to stop the changing overlay, or set `PROTOTYPE_MODE=false` to disable both prototype seeding and simulated readings. The Cloudflare Worker explicitly sets both flags to `false`; deployed containers use actual stored readings only.
+The kiosk is hosted by the ESP32 at `http://<esp32-ip>/kiosk/` on the same Wi-Fi network. Its firmware and LittleFS upload guide are maintained in the separate sibling AquaGuard Kiosk project, outside this dashboard repository. For local interface demonstrations, set `PROTOTYPE_MODE=true` and `SIMULATE_SENSOR_READINGS=true` in `.env`. Prototype mode uses `PROTOTYPE_DATABASE_URL` (default `sqlite:///aquaguard-prototype.db`, stored under `instance/`) instead of `DATABASE_URL`, and seeds realistic sensor history, alerts, maintenance, dispensing, and valve records only in that isolated database. `PROTOTYPE_MODE` defaults to `false`; set it explicitly to `true` to enable demo records. Set `PROTOTYPE_MODE=false` to use the real database configured by `DATABASE_URL`; set `SIMULATE_SENSOR_READINGS=false` to stop the generated overlay. The Cloudflare Worker explicitly sets both flags to `false`; deployed containers use actual stored readings only.
 
 ### Frontend
 
@@ -66,6 +65,8 @@ Prerequisites: a Cloudflare account with Workers Paid plan access for Containers
    npx wrangler d1 migrations apply aquaguard --remote
    ```
 
+   For an existing deployment, rerun this command to apply pending migrations before deploying code that depends on them. Offline ESP32 queue uploads require `0003_sensor_reading_source_id.sql`; dispensing analytics, kiosk maintenance mode, and alert resolution require `0004_operations_and_dispensing.sql`.
+
 4. Set production secrets without putting credentials in source control:
 
    ```powershell
@@ -75,7 +76,7 @@ Prerequisites: a Cloudflare account with Workers Paid plan access for Containers
    npx wrangler secret put SUPER_ADMIN_PASSWORD
    ```
 
-   Use newly generated values. `SESSION_COOKIE_SECURE=true` is set by the Worker for the Container.
+   Use newly generated values. `SESSION_COOKIE_SECURE=true` is set by the Worker for the Container. Set the non-secret `DISPENSE_FLOW_RATE_LPM` Wrangler variable to the pump's measured liters-per-minute value before showing volume or bottle-equivalent estimates; leave it at `0` until calibrated. `FILTER_SERVICE_INTERVAL_DAYS` defaults to 30 and `DEVICE_HEARTBEAT_TIMEOUT_SECONDS` defaults to 45.
 5. Deploy:
 
    ```powershell

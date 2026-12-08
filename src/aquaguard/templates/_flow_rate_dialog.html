@@ -1,0 +1,11 @@
+<dialog class="maintenance-dialog flow-rate-dialog" id="flow-rate-dialog" aria-labelledby="flow-rate-title">
+  <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close flow rate settings"><i class="fa-solid fa-xmark"></i></button></form>
+  {# Calibration feeds estimated volume calculations, not raw pump commands. #}
+  <header class="dialog-header"><span class="card-kicker">Calibration</span><h2 id="flow-rate-title">Pump flow rate</h2><p>Measure a timed fill and enter the calibrated pump output. Volume and bottle equivalents are estimates.</p></header>
+  <form method="post" action="{{ url_for('web.set_flow_rate') }}" class="maintenance-form flow-rate-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="return_to" value="{{ flow_rate_return_to }}">
+    <div class="field"><label for="flow-rate-input">Flow rate (mL/s)</label><input id="flow-rate-input" name="flow_rate_ml_per_second" type="number" min="0" max="1000" step="0.1" value="{{ '%.1f'|format(flow_rate_ml_per_second) }}" required><small class="field-hint">Use 0 to mark the pump as not calibrated.</small></div>
+    <div class="dialog-actions"><button class="maintenance-action cancel-action" type="button" data-close-dialog>Cancel</button><button class="maintenance-action primary-action" type="submit">Save calibration</button></div>
+  </form>
+</dialog>

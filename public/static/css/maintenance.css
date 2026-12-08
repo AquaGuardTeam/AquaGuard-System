@@ -1,10 +1,5 @@
+/* Maintenance layout: register, calibration, and service history stay in one page. */
 html:has(.maintenance-page) {
-  overflow-x: clip;
-}
-
-.maintenance-workspace {
-  padding-top: 24px;
-  padding-bottom: 36px;
   overflow-x: clip;
 }
 
@@ -59,12 +54,126 @@ html:has(.maintenance-page) {
   color: #71808a;
   cursor: not-allowed;
 }
+.maintenance-header-action.secondary-action { border-color: #cbd5da; background: #fff; color: #52636e; }
+.maintenance-header-action.secondary-action:hover { border-color: #9c7379; background: #f8f1f2; color: var(--maroon); }
+.maintenance-header-action.kiosk-lock-action.is-unlocked { border-color: #b7792a; background: #fffaf0; color: #825818; }
+.maintenance-header-action.kiosk-lock-action.is-unlocked:hover { border-color: #94651b; background: #f7f1e7; }
+.maintenance-header-action.kiosk-lock-action.is-locked { border-color: #a13942; background: #f8ecee; color: #8a2e36; }
+.maintenance-header-action.kiosk-lock-action.is-locked:hover { border-color: #81232d; background: #f2dfe2; }
+.maintenance-header-action.kiosk-lock-action.is-locked::before { content: '\f023'; font: var(--fa-font-solid); }
+.kiosk-maintenance-dialog { width: min(460px, calc(100vw - 28px)); }
+.kiosk-maintenance-form { padding-top: 8px; }
+.kiosk-maintenance-form .dialog-actions { justify-content: flex-end; }
 
+/* Dialog sizing favors readable form fields without consuming the whole viewport. */
+.register-filter-dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.register-filter-dialog .dialog-header {
+  padding-right: 56px;
+}
+
+.register-filter-dialog .filter-form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding-top: 20px;
+}
+
+.register-filter-dialog .form-notice {
+  align-items: flex-start;
+  padding: 11px 12px;
+  border: 1px solid #e6eaed;
+  border-radius: var(--radius-control);
+  background: #f7f9fa;
+}
+
+.register-filter-dialog .dialog-actions {
+  margin-top: 2px;
+  padding-top: 4px;
+}
+
+/* Summary cards group active, warning, and service status at a glance. */
 .maintenance-overview {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
   margin-bottom: 12px;
+}
+
+.equipment-header-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.equipment-flow-rate {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #667681;
+  font-size: 11px;
+}
+
+.equipment-flow-rate i {
+  color: #751f2b;
+}
+
+.equipment-flow-rate strong {
+  color: #344650;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.equipment-configuration-card {
+  display: flex;
+  min-height: 76px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: #fff;
+}
+
+.equipment-configuration-copy,
+.equipment-configuration-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.equipment-configuration-copy > div {
+  display: grid;
+  gap: 2px;
+}
+
+.equipment-configuration-copy .card-kicker {
+  margin: 0;
+}
+
+.equipment-configuration-copy strong,
+.equipment-configuration-actions > strong {
+  color: #344650;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.equipment-configuration-copy small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.equipment-configuration-actions > strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .overview-card {
@@ -149,7 +258,7 @@ html:has(.maintenance-page) {
 .maintenance-sections {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: 20px;
 }
 
 .maintenance-card {
@@ -168,6 +277,45 @@ html:has(.maintenance-page) {
   gap: 12px;
   padding: 12px 16px;
   border-bottom: 1px solid #e9edef;
+}
+
+.maintenance-card .data-card-header {
+  padding: 12px 16px;
+}
+
+.section-header-count {
+  display: flex;
+  align-items: center;
+}
+
+.service-title-group {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: start;
+  gap: 4px 10px;
+}
+
+.app-shell .maintenance-card .service-title-group {
+  display: grid;
+}
+
+.service-title-group > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.service-title-group .card-kicker {
+  margin: 0;
+}
+
+.service-title-group p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 .section-header h2,
@@ -214,6 +362,11 @@ html:has(.maintenance-page) {
   border-collapse: collapse;
   text-align: left;
 }
+.filter-table { min-width: 900px; }
+.service-date-note { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; white-space: nowrap; }
+.inspection-progress { width: min(100%, 110px); height: 5px; margin-top: 6px; overflow: hidden; border-radius: 4px; background: #edf0f2; }
+.inspection-progress span { display: block; height: 100%; border-radius: inherit; background: #4b9b89; }
+.inspection-progress.due span { background: #a13942; }
 
 .maintenance-table th {
   height: 38px;
@@ -255,7 +408,7 @@ html:has(.maintenance-page) {
   min-height: 22px;
   align-items: center;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: #edf5f0;
   color: #3e7657;
   font-size: 10px;
@@ -522,7 +675,7 @@ html:has(.maintenance-page) {
   padding: 0;
   overflow-y: auto;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-modal);
   background: #fff;
   color: var(--ink);
   box-shadow: 0 18px 54px rgb(22 35 44 / 22%);
@@ -560,7 +713,7 @@ html:has(.maintenance-page) {
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 10px;
   margin-top: 4px;
 }
 
@@ -574,8 +727,87 @@ html:has(.maintenance-page) {
   background: #f5f7f8;
 }
 
+.maintenance-page .overview-card,
+.maintenance-page .maintenance-card {
+  border-radius: var(--radius-card);
+}
+
+.maintenance-page :is(button, input, select, textarea) {
+  border-radius: var(--radius-control);
+}
+
+.maintenance-page :is(input, select, textarea),
+.maintenance-dialog :is(input, select, textarea) {
+  border-color: #d1d5db;
+}
+
+.maintenance-page :is(input, select, textarea):focus,
+.maintenance-dialog :is(input, select, textarea):focus {
+  border-color: #9c7379;
+  outline: 3px solid rgb(117 31 43 / 14%);
+  outline-offset: 1px;
+}
+
+.maintenance-dialog {
+  border-radius: var(--radius-modal);
+}
+
+.filter-service-logs {
+  margin: 0 22px 22px;
+  padding-top: 14px;
+  border-top: 1px solid #e9edef;
+}
+
+.filter-service-logs h3 {
+  margin: 0 0 9px;
+  color: #344650;
+  font-size: 13px;
+}
+
+.filter-service-logs [data-detail-service-logs] {
+  display: grid;
+  gap: 8px;
+}
+
+.filter-service-logs article {
+  padding: 10px 11px;
+  border: 1px solid #e3e8eb;
+  border-radius: var(--radius-control);
+  background: #fafbfb;
+}
+
+.filter-service-logs article h4 {
+  margin: 0;
+  color: #344650;
+  font-size: 11px;
+}
+
+.filter-service-logs article p {
+  margin: 4px 0;
+  color: #52636e;
+  font-size: 11px;
+}
+
+.filter-service-logs article small,
+.service-log-empty {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.flow-rate-equipment-card {
+  align-content: space-between;
+}
+
+.flow-rate-equipment-card .dashboard-secondary-button {
+  align-self: flex-start;
+}
+
+.service-history-actions {
+  gap: 9px;
+}
+
 .filter-detail-dialog {
-  width: min(520px, calc(100vw - 28px));
+  width: min(560px, calc(100vw - 28px));
 }
 
 .filter-detail-list {
@@ -589,7 +821,7 @@ html:has(.maintenance-page) {
   min-width: 0;
   padding: 10px;
   border: 1px solid #e8edef;
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   background: #fafbfb;
 }
 
@@ -629,6 +861,18 @@ html:has(.maintenance-page) {
   .maintenance-overview {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  @media (max-width: 760px) {
+    .equipment-configuration-card,
+    .equipment-configuration-actions {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+
+    .equipment-configuration-card {
+      gap: 12px;
+    }
+  }
 }
 
 @media (max-width: 1100px) {
@@ -641,15 +885,10 @@ html:has(.maintenance-page) {
   }
 
   .maintenance-page > .mobile-app-header,
-  .maintenance-page > .maintenance-workspace {
+  .maintenance-page > .workspace {
     grid-column: 1 / -1;
     width: 100%;
     min-width: 0;
-  }
-
-  .maintenance-page > .maintenance-workspace {
-    width: 100%;
-    max-width: 1440px;
   }
 
   .maintenance-page .mobile-app-header {
@@ -771,18 +1010,11 @@ html:has(.maintenance-page) {
     white-space: nowrap;
   }
 
-  .maintenance-workspace {
-    padding-bottom: calc(90px + env(safe-area-inset-bottom));
-  }
 }
 
 @media (max-width: 700px) {
   .maintenance-page {
     zoom: .9;
-  }
-
-  .maintenance-workspace {
-    padding: 20px 14px calc(88px + env(safe-area-inset-bottom));
   }
 
   .maintenance-header {
@@ -838,7 +1070,7 @@ html:has(.maintenance-page) {
   }
 
   .maintenance-sections {
-    gap: 10px;
+    gap: 20px;
   }
 
   .section-header {

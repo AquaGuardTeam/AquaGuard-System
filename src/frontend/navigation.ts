@@ -1,3 +1,4 @@
+// Replaces same-origin page content while leaving browser history and full-page links alone.
 class PageNavigator {
   private navigationId = 0;
 
@@ -7,6 +8,7 @@ class PageNavigator {
   }
 
   private handleClick(event: MouseEvent): void {
+    // Let modified clicks, downloads, and links outside the app use normal browser behavior.
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (!(event.target instanceof Element)) return;
 
@@ -24,6 +26,7 @@ class PageNavigator {
     void this.navigate(target.href, true);
   }
 
+  // Ignore stale responses so a slower earlier click cannot replace a newer page.
   private async navigate(url: string, addHistory: boolean): Promise<void> {
     const navigationId = ++this.navigationId;
     try {
@@ -45,6 +48,7 @@ class PageNavigator {
         return;
       }
 
+      // Load page-specific CSS before swapping markup to avoid a flash of unstyled content.
       const { addedStyles, previousStyles } = await this.updatePageStyles(nextDocument);
       if (navigationId !== this.navigationId) {
         addedStyles.forEach((style) => style.remove());
@@ -65,6 +69,7 @@ class PageNavigator {
     }
   }
 
+  // Stage new page styles first, then remove only styles the destination no longer needs.
   private async updatePageStyles(nextDocument: Document): Promise<{
     addedStyles: HTMLLinkElement[];
     previousStyles: HTMLLinkElement[];

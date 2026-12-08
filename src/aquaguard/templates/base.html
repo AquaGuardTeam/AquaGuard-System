@@ -3,19 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{% block title %}AquaGuard{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/aquaguard-mark.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/aquaguard-mark.png') }}">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet">
-  <link href="{{ url_for('static', filename='css/app.css') }}?v=10" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/app.css') }}?v=22" rel="stylesheet">
   {% block styles %}{% endblock %}
 </head>
 <body>
+  {# Shared shell and page hooks; pages provide their own content and scripts. #}
   <a class="skip-link" href="#main-content">Skip to content</a>
   {% block body %}{% endblock %}
   {% block scripts %}{% endblock %}
+  <script type="module" src="{{ url_for('static', filename='js/alerts.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='js/dispensing.js') }}?v=2"></script>
   <script type="module" src="{{ url_for('static', filename='js/navigation.js') }}"></script>
-  <script type="module" src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
-  <script type="module" src="{{ url_for('static', filename='js/readings.js') }}?v=1"></script>
-  <script type="module" src="{{ url_for('static', filename='js/maintenance.js') }}?v=2"></script>
+  <script type="module" src="{{ url_for('static', filename='js/dashboard.js') }}?v=5"></script>
+  <script type="module" src="{{ url_for('static', filename='js/readings.js') }}?v=3"></script>
+  <script type="module" src="{{ url_for('static', filename='js/maintenance.js') }}?v=5"></script>
   <script type="module" src="{{ url_for('static', filename='js/admin_users.js') }}?v=2"></script>
 </body>
 </html>

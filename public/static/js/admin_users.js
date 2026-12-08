@@ -1,3 +1,4 @@
+// Handles account search, row actions, dialogs, and their focus behavior.
 class AccountDirectoryController {
     constructor() {
         this.createDialog = document.querySelector('#create-account-dialog');
@@ -86,6 +87,7 @@ class AccountDirectoryController {
         button.closest('dialog')?.close();
     }
     dismissAccountMenu(button) {
+        // Remember the menu trigger so closing the resulting dialog can restore focus.
         const menu = button.closest('details');
         this.lastActionElement = menu?.querySelector('summary') ?? button;
         menu?.removeAttribute('open');
@@ -99,6 +101,7 @@ class AccountDirectoryController {
         });
     }
     positionAccountMenu(menu) {
+        // Keep the fixed-position menu inside the viewport and flip it above when needed.
         const trigger = menu.querySelector('summary');
         const popover = menu.querySelector('.account-menu-popover');
         if (!trigger || !popover)
@@ -213,6 +216,7 @@ class AccountDirectoryController {
         const input = document.getElementById(targetId);
         if (!(input instanceof HTMLInputElement))
             return;
+        // Rejection sampling avoids the modulo bias that would favor some characters.
         const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%_-';
         const rejectionLimit = 256 - (256 % alphabet.length);
         let password = '';

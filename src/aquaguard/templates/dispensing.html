@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Dispensing Events | AquaGuard{% endblock %}
+{% block body %}
+<div class="app-shell dispensing-page">
+  <header class="mobile-app-header"><a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt=""><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a><a class="mobile-header-logout" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i><span>Log out</span></a></header>
+  <aside class="sidebar">
+    <a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt="AquaGuard"><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a>
+    <nav aria-label="Main navigation">
+      <a href="{{ url_for('web.dashboard') }}"><i class="fa-solid fa-chart-line"></i><span>Overview</span></a>
+      <a href="{{ url_for('web.analytics_page') }}"><i class="fa-solid fa-chart-column"></i><span>Analytics</span></a>
+      <a href="{{ url_for('web.readings_page') }}"><i class="fa-solid fa-droplet"></i><span>Readings</span></a>
+      <a class="active" href="{{ url_for('web.dispensing_page') }}" aria-current="page"><i class="fa-solid fa-glass-water"></i><span>Dispensing</span></a>
+      {% if current_user.is_administrator %}<a href="{{ url_for('web.maintenance_page') }}"><i class="fa-solid fa-screwdriver-wrench"></i><span>Maintenance</span></a>{% endif %}
+      <a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span>{% if unresolved_alert_count %}<span class="nav-alert-count" aria-label="{{ unresolved_alert_count }} unresolved alerts">{{ unresolved_alert_count }}</span>{% endif %}</a>
+      {% if current_user.is_super_admin %}<a href="{{ url_for('web.manage_users') }}"><i class="fa-solid fa-user-shield"></i><span>Accounts</span></a>{% endif %}
+    </nav>
+    <a class="sidebar-user" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><span class="avatar">{{ current_user.username[0]|upper }}</span><span><strong>{{ current_user.username }}</strong><small>{{ current_user.role|replace('_', ' ')|title }}</small></span><i class="fa-solid fa-arrow-right-from-bracket"></i></a>
+  </aside>
+
+  <main class="workspace" id="main-content">
+    <header class="topbar"><div class="page-title"><p class="eyebrow">Completed serving sessions</p><h1>Dispensing events</h1></div><div class="topbar-actions"><span class="live-status {{ global_device_status }}"><i></i>Device {{ global_device_status|title }}</span><span class="kiosk-state-badge {{ 'maintenance' if kiosk_maintenance_mode else 'active' }}" data-kiosk-state>Kiosk: {{ 'Maintenance Mode' if kiosk_maintenance_mode else 'Active' }}</span></div></header>
+
+    {# Session totals summarize recent dispensing and current calibration. #}
+    <section class="page-summary three-column">
+      <article><span class="summary-icon"><i class="fa-solid fa-glass-water" aria-hidden="true"></i></span><span class="summary-label">Completed servings shown</span><strong>{{ events|length }}</strong><small>Recorded sessions</small></article>
+      <article class="flow-calibration-card"><span class="summary-icon"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i></span><span class="summary-label">Flow calibration</span><strong>{{ '%.1f mL/s'|format(flow_rate_ml_per_second) if rate_configured else 'Not calibrated' }}</strong><small>Configured in Maintenance</small></article>
+      <article><span class="summary-icon"><i class="fa-solid fa-droplet" aria-hidden="true"></i></span><span class="summary-label">Volume estimates</span><strong>{{ 'Available' if rate_configured else 'Not calibrated' }}</strong><small>Based on pump rate</small></article>
+    </section>
+
+    <section class="panel table-panel">
+            {# History actions export or review completed and incomplete sessions. #}
+      <header class="table-header data-card-header"><div><h2>Session history</h2><span class="page-context">{{ events|length }} records</span></div><div class="export-group" aria-label="Export session history"><a class="export-action" href="{{ url_for('web.export_report', report='dispensing', file_format='csv') }}"><i class="fa-solid fa-file-csv" aria-hidden="true"></i>CSV</a><a class="export-action" href="{{ url_for('web.export_report', report='dispensing', file_format='pdf') }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i>PDF</a></div></header>
+      <div class="event-filter-toolbar data-filter-toolbar">
+        <div class="event-filter-groups">
+          <div class="filter-pill-group" role="group" aria-label="Filter by temperature mode"><span>Mode</span><button type="button" data-event-mode="all" aria-pressed="true">All</button><button type="button" data-event-mode="cold" aria-pressed="false">Cold</button><button type="button" data-event-mode="room_temperature" aria-pressed="false">Room temperature</button></div>
+          <div class="filter-pill-group" role="group" aria-label="Filter by session status"><span>Status</span><button type="button" data-event-status="all" aria-pressed="true">All</button><button type="button" data-event-status="completed" aria-pressed="false">Completed</button><button type="button" data-event-status="stopped" aria-pressed="false">Stopped</button></div>
+        </div>
+      </div>
+      {% if events %}<div class="page-table-wrap"><table class="data-table"><thead><tr><th>Started</th><th>Completed</th><th>Temperature</th><th>Duration</th><th>Estimated volume</th><th>State</th></tr></thead><tbody>
+        {% for event in events %}<tr data-event-row data-mode="{{ event.mode }}" data-status="{{ event.reported_state }}"><td>{{ event.started_at.strftime('%d %b %Y · %H:%M:%S') if event.started_at else event.requested_at.strftime('%d %b %Y · %H:%M:%S') }}</td><td>{{ event.completed_at.strftime('%d %b %Y · %H:%M:%S') if event.completed_at else '—' }}</td><td>{{ 'Cold' if event.mode == 'cold' else 'Room temperature' }}</td><td>{{ '%.1f s'|format(event.duration_seconds) if event.duration_seconds is not none else '—' }}</td><td>{{ '%.3f L'|format(event.volume_liters) if event.volume_liters is not none else 'Not calibrated' }}</td><td><span class="record-status {{ 'active' if event.reported_state == 'completed' else 'replaced' }}">{{ event.reported_state|replace('_', ' ')|title }}</span></td></tr>{% endfor %}
+      </tbody></table></div><div class="empty-state" data-no-event-results hidden><i class="fa-solid fa-filter-circle-xmark"></i><strong>No sessions match these filters</strong></div>{% else %}<div class="empty-state"><i class="fa-solid fa-glass-water"></i><strong>No serving sessions yet</strong></div>{% endif %}
+    </section>
+  </main>
+</div>
+{% endblock %}

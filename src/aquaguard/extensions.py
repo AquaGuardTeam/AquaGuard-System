@@ -30,6 +30,7 @@ def _serialize(value):
 
 
 class Predicate:
+    # Represent a safe model-column comparison for query construction.
     def __init__(self, column, operator, value):
         self.column = column
         self.operator = operator
@@ -43,6 +44,7 @@ class Predicate:
 
 
 class Column:
+    # Expose model attributes and build typed query predicates.
     def __init__(self, name):
         self.name = name
         self.owner = None
@@ -90,6 +92,7 @@ class Order:
 
 
 class Model:
+    # Provide the shared model fields, defaults, and row conversion used by the SQLite/D1 adapter.
     __table__ = ''
     __columns__ = ()
     __datetime_fields__ = ()
@@ -126,6 +129,7 @@ class Model:
 
 
 class D1Client:
+    # Send parameterized SQL to the remote D1 gateway.
     def __init__(self, gateway_url):
         self._gateway_url = gateway_url.rstrip('/')
 
@@ -162,6 +166,7 @@ class D1Client:
 
 
 class DatabaseClient:
+    # Choose the D1 gateway or a local SQLite file at app startup.
     def __init__(self, app):
         gateway_url = app.config.get('D1_GATEWAY_URL')
         self._d1 = D1Client(gateway_url) if gateway_url else None
@@ -216,6 +221,7 @@ class DatabaseClient:
                 connection.close()
 
     def initialize(self):
+        # Apply numbered SQL migrations when using local SQLite.
         if self._d1:
             return
         migrations_directory = Path(__file__).resolve().parents[2] / 'migrations'
@@ -259,6 +265,7 @@ class DatabaseClient:
 
 
 class Query:
+    # Build small SELECT queries without exposing raw SQL to route code.
     def __init__(self, session, model):
         self._session = session
         self._model = model
@@ -330,6 +337,7 @@ class Query:
         return [self._model.from_row(row) for row in rows]
 
 class Session:
+    # Track model changes and batch inserts or updates on commit.
     def __init__(self, database):
         self._database = database
         self._pending = []
@@ -382,6 +390,7 @@ class Session:
 
 
 class Database:
+    # Attach the application database session and schema helpers to Flask.
     def init_app(self, app):
         app.extensions['aquaguard_database'] = DatabaseClient(app)
         app.teardown_appcontext(self._remove_session)
