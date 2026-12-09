@@ -54,6 +54,7 @@ class PageNavigator {
         addedStyles.forEach((style) => style.remove());
         return;
       }
+      this.updateFlashLayer(nextDocument);
       currentShell.replaceWith(nextShell);
       document.title = nextDocument.title;
       document.documentElement.lang = nextDocument.documentElement.lang;
@@ -67,6 +68,12 @@ class PageNavigator {
       console.error('Unable to navigate without reloading the page.', error);
       window.location.assign(url);
     }
+  }
+
+  private updateFlashLayer(nextDocument: Document): void {
+    const currentLayer = document.querySelector<HTMLElement>('#flash-layer');
+    const nextLayer = nextDocument.querySelector<HTMLElement>('#flash-layer');
+    if (currentLayer && nextLayer) currentLayer.replaceChildren(...Array.from(nextLayer.childNodes, (node) => node.cloneNode(true)));
   }
 
   // Stage new page styles first, then remove only styles the destination no longer needs.

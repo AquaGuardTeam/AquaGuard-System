@@ -54,6 +54,19 @@ def configured_flow_rate_ml_per_second(device):
     return configured_lpm * 1000 / 60
 
 
+def expire_stale_valve_command(event):
+    # Keep dashboard status accurate even when an offline kiosk cannot poll.
+    if not event or event.reported_state != 'queued':
+        return
+    requested_at = event.requested_at
+    if requested_at.tzinfo is None:
+        requested_at = requested_at.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) - requested_at > timedelta(seconds=10):
+        event.reported_state = 'expired'
+        db.session.add(event)
+        db.session.commit()
+
+
 def dispensing_summary(device_id=None, hours=0, mode='all', flow_rate_ml_per_second=0):
     # Aggregate completed sessions for the dashboard and kiosk.
     query = DispensingEvent.query.filter_by(reported_state='completed')
@@ -425,7 +438,9 @@ def dashboard_data():
     assessment = FilterAssessment.query.order_by(FilterAssessment.timestamp.desc()).first()
     alerts = Alert.query.order_by(Alert.created_at.desc()).limit(5).all()
     all_alerts = Alert.query.all()
-    valve_event = ValveEvent.query.order_by(ValveEvent.requested_at.desc()).first()
+    valve_event = (ValveEvent.query.filter_by(device_id=device.id)
+                   .order_by(ValveEvent.requested_at.desc()).first()) if device else None
+    expire_stale_valve_command(valve_event)
     active_filter = (Filter.query.filter_by(device_id=device.id, status='active').first()
                      if device else None)
     filter_service_interval_days = max(1, current_app.config.get('FILTER_SERVICE_INTERVAL_DAYS', 30))
@@ -494,6 +509,9 @@ def dashboard_data():
         },
         valve={
             'state': valve_event.reported_state,
+            'command': valve_event.command,
+            'requested_at': valve_event.requested_at.isoformat(),
+            'status': valve_event.reported_state,
             'feedback_available': valve_event.feedback_available,
         } if valve_event else None,
         active_filter={
@@ -639,28 +657,116 @@ def filter_details(filter_id):
 @api.post('/control/valve')
 @login_required
 def valve_control():
-    # Issue a valve command and preserve it in the event log.
+    # Queue the newest administrator command for authenticated kiosk delivery.
     if current_user.role not in ('super_admin', 'admin'):
         return jsonify(error='Administrator role required'), 403
     payload = request.get_json(silent=True) or {}
     command = payload.get('command')
     if command not in ('open', 'close'):
         return jsonify(error='Command must be open or close'), 400
-    device_id = int(payload.get('device_id', 0))
-    if not Device.query.get(device_id):
+    try:
+        device_id = int(payload.get('device_id', 0))
+    except (TypeError, ValueError):
+        return jsonify(error='A valid device_id is required'), 400
+    device = Device.query.get(device_id)
+    if not device:
         return jsonify(error='Unknown device'), 404
-    event = ValveEvent(device_id=device_id, user_id=current_user.id, command=command,
-                       reported_state='command_issued', feedback_available=False)
+    if command == 'open':
+        if device.kiosk_maintenance_mode:
+            return jsonify(error='The kiosk is in maintenance mode; opening the valve is blocked'), 409
+        assessment = FilterAssessment.query.order_by(FilterAssessment.timestamp.desc()).first()
+        if assessment and assessment.condition.lower() == 'critical':
+            return jsonify(error='A Critical water-quality assessment is active; opening the valve is blocked'), 409
+        unresolved_critical = any(
+            alert.status != 'resolved'
+            for alert in Alert.query.filter_by(device_id=device.id, severity='critical').all()
+        )
+        if unresolved_critical:
+            return jsonify(error='Resolve the active Critical alert before opening the valve'), 409
+    for pending in ValveEvent.query.filter_by(device_id=device_id, reported_state='queued').all():
+        pending.reported_state = 'superseded'
+        db.session.add(pending)
+    event = ValveEvent(
+        device_id=device_id,
+        user_id=current_user.id,
+        command=command,
+        reported_state='queued',
+        feedback_available=False,
+    )
     db.session.add(event)
     db.session.commit()
-    return jsonify(id=event.id, reported_state='command_issued', feedback_available=False)
+    return jsonify(id=event.id, command=event.command, reported_state=event.reported_state,
+                   requested_at=event.requested_at.isoformat(), feedback_available=False)
+
+
+@csrf.exempt
+@api.get('/device/valve-command')
+def device_valve_command():
+    # Deliver only a fresh queued command to the device that owns it.
+    device = authenticated_device()
+    if not device:
+        return jsonify(error='Invalid device credentials'), 401
+
+    pending = (ValveEvent.query.filter_by(device_id=device.id, reported_state='queued')
+               .order_by(ValveEvent.requested_at.desc()).all())
+    if not pending:
+        return jsonify(command=None)
+
+    event = pending[0]
+    for superseded in pending[1:]:
+        superseded.reported_state = 'superseded'
+        db.session.add(superseded)
+    expire_stale_valve_command(event)
+    if event.reported_state == 'expired':
+        return jsonify(command=None)
+
+    db.session.commit()
+    return jsonify(
+        id=event.id,
+        command=event.command,
+        requested_at=event.requested_at.isoformat(),
+    )
+
+
+@csrf.exempt
+@api.post('/device/valve-command/<int:event_id>/acknowledge')
+def acknowledge_device_valve_command(event_id):
+    # Persist whether the kiosk applied or rejected a delivered command.
+    device = authenticated_device()
+    if not device:
+        return jsonify(error='Invalid device credentials'), 401
+    event = ValveEvent.query.filter_by(id=event_id, device_id=device.id).first()
+    if not event:
+        return jsonify(error='Valve command not found for this device'), 404
+    payload = request.get_json(silent=True) or {}
+    result = payload.get('result')
+    if result not in ('applied', 'rejected', 'auto_closed'):
+        return jsonify(error='result must be applied, rejected, or auto_closed'), 400
+    if result == 'auto_closed':
+        if event.command != 'open' or event.reported_state not in (
+            'queued', 'applied', 'expired', 'auto_closed',
+        ):
+            return jsonify(error='Only an active open command can be reported auto-closed'), 409
+    elif event.reported_state != 'queued':
+        return jsonify(error='Valve command is no longer pending'), 409
+    event.reported_state = result
+    event.feedback_available = False
+    db.session.add(event)
+    db.session.commit()
+    return jsonify(id=event.id, reported_state=event.reported_state,
+                   feedback_available=event.feedback_available)
 
 
 @api.get('/control/status')
+@login_required
 def valve_status():
-    # Return the latest valve command feedback, if available.
-    event = ValveEvent.query.order_by(ValveEvent.requested_at.desc()).first()
+    # Return the latest command delivery state for the signed-in dashboard.
+    device = Device.query.first()
+    event = (ValveEvent.query.filter_by(device_id=device.id)
+             .order_by(ValveEvent.requested_at.desc()).first()) if device else None
+    expire_stale_valve_command(event)
     if not event:
-        return jsonify(reported_state='unknown', feedback_available=False)
+        return jsonify(command=None, status='unknown', feedback_available=False)
     return jsonify(reported_state=event.reported_state, feedback_available=event.feedback_available,
-                   command=event.command, requested_at=event.requested_at.isoformat())
+                   command=event.command, status=event.reported_state,
+                   requested_at=event.requested_at.isoformat())

@@ -79,3 +79,4 @@ def test_reading_service_closes_valve_for_critical_condition():
 
         event = ValveEvent.query.one()
         assert event.command == 'close'
+        assert event.reported_state == 'queued'

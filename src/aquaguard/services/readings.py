@@ -113,6 +113,11 @@ class ReadingIngestionService:
             ))
 
         if assessment.condition == Condition.CRITICAL:
+            for pending in self._session.query(ValveEvent).filter_by(
+                device_id=device.id, reported_state='queued',
+            ).all():
+                pending.reported_state = 'superseded'
+                self._session.add(pending)
             self._session.add(Alert(
                 device_id=device.id,
                 reading_id=reading.id,
@@ -123,7 +128,7 @@ class ReadingIngestionService:
             self._session.add(ValveEvent(
                 device_id=device.id,
                 command='close',
-                reported_state='command_issued',
+                reported_state='queued',
                 feedback_available=False,
             ))
 

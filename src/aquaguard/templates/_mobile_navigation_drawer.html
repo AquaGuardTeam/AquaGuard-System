@@ -1,0 +1,12 @@
+<aside class="sidebar mobile-nav-drawer" id="mobile-navigation" aria-label="Mobile navigation">
+  <div class="sidebar-heading">
+    <a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}">
+      <img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt="AquaGuard">
+      <div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div>
+    </a>
+    <button class="drawer-close" type="button" aria-label="Close navigation" data-nav-close><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+  </div>
+  {% include '_app_navigation_links.html' %}
+  {% include '_app_navigation_user.html' %}
+</aside>
+<button class="nav-drawer-backdrop" type="button" aria-label="Close navigation" tabindex="-1" data-nav-backdrop hidden></button>

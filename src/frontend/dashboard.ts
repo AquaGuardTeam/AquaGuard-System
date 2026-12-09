@@ -5,6 +5,14 @@ interface Reading {
   turbidity_ntu: number | null;
 }
 
+interface ValveState {
+  state: string;
+  command: string;
+  requested_at: string;
+  status: string;
+  feedback_available: boolean;
+}
+
 interface DashboardResponse {
   condition: string;
   device_status: string;
@@ -42,10 +50,7 @@ interface DashboardResponse {
     message: string;
     created_at: string;
   }[];
-  valve: {
-    state: string;
-    feedback_available: boolean;
-  } | null;
+  valve: ValveState | null;
   active_filter: {
     filter_type: string;
     installed_at: string;
@@ -68,6 +73,7 @@ class DashboardController {
   private chartPlot = { left: 56, right: 43, top: 14, bottom: 25 };
   private refreshing = false;
   private readonly refreshTimer: number;
+  private readonly valveRefreshTimer: number;
   private readonly handleResize = (): void => this.drawTrendChart();
 
   constructor() {
@@ -80,14 +86,19 @@ class DashboardController {
     this.drawTrendChart();
     this.updateThresholdBars(this.readInitialReading());
     void this.refresh();
+    void this.refreshValveStatus();
     this.refreshTimer = window.setInterval(() => {
       if (!document.hidden) void this.refresh();
     }, 30_000);
+    this.valveRefreshTimer = window.setInterval(() => {
+      if (!document.hidden) void this.refreshValveStatus();
+    }, 2_000);
   }
 
   // Remove page-scoped listeners and polling before PJAX replaces the dashboard.
   dispose(): void {
     window.clearInterval(this.refreshTimer);
+    window.clearInterval(this.valveRefreshTimer);
     window.removeEventListener('resize', this.handleResize);
   }
 
@@ -169,11 +180,7 @@ class DashboardController {
     this.setText('#last-updated', reading ? this.formatDateTime(reading.timestamp) : '—');
     this.updateThresholdBars(reading);
 
-    this.setText('[data-valve-state]', data.valve ? this.toTitleCase(data.valve.state) : 'Unknown');
-    this.setText(
-      '[data-valve-feedback]',
-      data.valve ? (data.valve.feedback_available ? 'Feedback available' : 'No feedback') : 'No valve data',
-    );
+    this.updateValve(data.valve);
     this.setText('[data-active-filter]', data.active_filter?.filter_type ?? 'No active filter');
     this.setText(
       '[data-filter-installed]',
@@ -382,6 +389,7 @@ class DashboardController {
   private bindValveControl(): void {
     const dialog = document.querySelector<HTMLDialogElement>('#valve-control-dialog');
     document.querySelector('[data-open-valve-control]')?.addEventListener('click', () => dialog?.showModal());
+    dialog?.querySelector<HTMLButtonElement>('[data-valve-cancel]')?.addEventListener('click', () => dialog.close());
     dialog?.querySelectorAll<HTMLButtonElement>('[data-valve-command]').forEach((button) => {
       button.addEventListener('click', () => void this.sendValveCommand(button.dataset.valveCommand ?? '', dialog));
     });
@@ -389,7 +397,6 @@ class DashboardController {
 
   // Send only supported valve commands and disable both controls while the request runs.
   private async sendValveCommand(command: string, dialog: HTMLDialogElement): Promise<void> {
-    const status = dialog.querySelector<HTMLElement>('#valve-control-status');
     const deviceId = Number(dialog.dataset.deviceId);
     const csrfToken = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
     if (!['open', 'close'].includes(command) || !deviceId || !csrfToken) return;
@@ -401,15 +408,114 @@ class DashboardController {
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
         body: JSON.stringify({ command, device_id: deviceId }),
       });
-      if (!response.ok) throw new Error(`Valve command failed (${response.status}).`);
-      if (status) status.textContent = `${this.toTitleCase(command)} command sent.`;
-      window.setTimeout(() => dialog.close(), 700);
+      if (!response.ok) {
+        const failure = await response.json() as { error?: string };
+        throw new Error(failure.error ?? `Valve command failed (${response.status}).`);
+      }
+      const result = await response.json() as { command: string; requested_at: string; feedback_available: boolean };
+      this.updateValve({
+        state: 'command_issued',
+        command: result.command,
+        requested_at: result.requested_at,
+        status: 'queued',
+        feedback_available: result.feedback_available,
+      });
+      dialog.close();
+      document.dispatchEvent(new CustomEvent('aquaguard:flash', {
+        detail: { message: `Valve ${command} command queued for the kiosk.`, category: 'success' },
+      }));
       void this.refresh();
     } catch (error) {
-      if (status) status.textContent = 'Command could not be sent. Check the device connection.';
       console.error('Unable to send valve command.', error);
+      document.dispatchEvent(new CustomEvent('aquaguard:flash', {
+        detail: {
+          message: error instanceof Error ? error.message : 'Valve command could not be sent.',
+          category: 'danger',
+        },
+      }));
     } finally {
       buttons.forEach((button) => { button.disabled = false; });
+    }
+  }
+
+  private updateValve(valve: ValveState | null): void {
+    const command = valve?.command;
+    const stateCommand = valve?.status === 'auto_closed' ? 'close' : command;
+    const label = command
+      ? this.toTitleCase(stateCommand ?? command)
+      : 'Unknown';
+    const badge = document.querySelector<HTMLElement>('[data-valve-state-badge]');
+    if (badge) {
+      badge.textContent = label;
+      badge.classList.remove('open', 'closed', 'unknown');
+      badge.classList.add(stateCommand === 'open' || stateCommand === 'close' ? stateCommand : 'unknown');
+    }
+    this.setText('[data-valve-state]', label);
+    this.setText('[data-valve-command-text]', valve ? this.valveStatusText(valve) : 'No valve command recorded');
+    const time = document.querySelector<HTMLTimeElement>('[data-valve-command-time]');
+    const separator = document.querySelector<HTMLElement>('[data-valve-time-separator]');
+    if (time) {
+      time.hidden = !valve;
+      if (valve) {
+        time.dateTime = valve.requested_at;
+        time.textContent = this.formatDateTime(valve.requested_at);
+      } else {
+        time.removeAttribute('datetime');
+        time.textContent = '';
+      }
+    }
+    if (separator) separator.hidden = !valve;
+    const feedback = valve?.feedback_available
+      ? 'Physical position feedback available'
+      : 'No physical position sensor';
+    this.setText('[data-valve-feedback]', feedback);
+
+    const dialogBadge = document.querySelector<HTMLElement>('[data-dialog-valve-state]');
+    if (dialogBadge) {
+      dialogBadge.textContent = label;
+      dialogBadge.classList.remove('open', 'closed', 'unknown');
+      dialogBadge.classList.add(stateCommand === 'open' || stateCommand === 'close' ? stateCommand : 'unknown');
+    }
+    this.setText('[data-dialog-valve-time]', valve
+      ? `Last command · ${this.formatDateTime(valve.requested_at)}`
+      : 'No valve command recorded');
+    this.setText('[data-dialog-valve-command-status]', valve ? this.valveStatusText(valve) : 'No command has been sent');
+    this.setText('[data-dialog-valve-feedback]', valve?.feedback_available
+      ? 'Physical position feedback available'
+      : 'No hardware position feedback');
+  }
+
+  private async refreshValveStatus(): Promise<void> {
+    try {
+      const response = await fetch('/api/control/status', { cache: 'no-store' });
+      if (!response.ok) throw new Error(`Valve status request failed (${response.status}).`);
+      const status = await response.json() as Partial<ValveState> & { command?: string | null };
+      if (!status.command || !status.requested_at) {
+        this.updateValve(null);
+        return;
+      }
+      this.updateValve({
+        state: status.state ?? status.status ?? 'unknown',
+        command: status.command,
+        requested_at: status.requested_at,
+        status: status.status ?? 'unknown',
+        feedback_available: status.feedback_available ?? false,
+      });
+    } catch (error) {
+      console.warn('Valve command status is unavailable.', error);
+    }
+  }
+
+  private valveStatusText(valve: ValveState): string {
+    const command = this.toTitleCase(valve.command);
+    switch (valve.status) {
+      case 'queued': return `${command} command pending delivery`;
+      case 'applied': return `${command} command applied by kiosk`;
+      case 'rejected': return `${command} command rejected by kiosk`;
+      case 'expired': return `${command} command expired before delivery`;
+      case 'superseded': return `${command} command replaced by a newer command`;
+      case 'auto_closed': return 'Valve closed by the ESP32 safety limit';
+      default: return `${command} command recorded`;
     }
   }
 

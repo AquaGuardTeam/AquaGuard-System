@@ -264,7 +264,7 @@ def _seed_prototype_data(app):
             command=command,
             requested_at=now - timedelta(days=5 - index, hours=index * 2),
             reported_state=state,
-            feedback_available=True,
+            feedback_available=False,
         ))
     db.session.commit()
 

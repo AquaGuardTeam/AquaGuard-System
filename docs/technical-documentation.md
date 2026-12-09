@@ -126,6 +126,6 @@ npm run cf:typecheck
 - pH is displayed but is not used by the current rule classifier.
 - Cold and Room Temperature are the only dispensing modes.
 - A Critical TDS/turbidity assessment takes priority and must close or stop water flow.
-- Valve events distinguish issued commands, ESP32-reported states, and physical feedback.
+- Staff valve commands are queued for the matching ESP32, expire after 10 seconds if undelivered, and record whether the kiosk applied or rejected them. A remote Open is limited to 10 seconds locally and closes on stale/critical readings or maintenance; the dashboard shows the command result, not a sensor-confirmed valve position.
 - The solenoid valve requires a separate regulated 12 V supply through a compatible relay or driver. It must not be powered from an ESP32 GPIO.
 - Confirm datasheets for the cooling unit, touchscreen, pump, valve, and relay before fabrication.

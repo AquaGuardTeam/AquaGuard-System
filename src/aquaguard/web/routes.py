@@ -16,6 +16,20 @@ _login_failures = {}
 web = Blueprint('web', __name__)
 
 
+def queue_valve_close(device, user_id):
+    # Make maintenance mode immediately cancel pending or active valve openings.
+    for pending in ValveEvent.query.filter_by(device_id=device.id, reported_state='queued').all():
+        pending.reported_state = 'superseded'
+        db.session.add(pending)
+    db.session.add(ValveEvent(
+        device_id=device.id,
+        user_id=user_id,
+        command='close',
+        reported_state='queued',
+        feedback_available=False,
+    ))
+
+
 @web.route('/')
 @login_required
 def dashboard():
@@ -33,7 +47,8 @@ def dashboard():
     reading = SensorReading.query.order_by(SensorReading.timestamp.desc()).first()
     assessment = FilterAssessment.query.order_by(FilterAssessment.timestamp.desc()).first()
     alerts = Alert.query.order_by(Alert.created_at.desc()).limit(5).all()
-    valve_event = ValveEvent.query.order_by(ValveEvent.requested_at.desc()).first()
+    valve_event = (ValveEvent.query.filter_by(device_id=device.id)
+                   .order_by(ValveEvent.requested_at.desc()).first()) if device else None
     active_filter = Filter.query.filter_by(status='active').first()
     active_filter_metrics = None
     if active_filter:
@@ -256,8 +271,11 @@ def set_kiosk_maintenance():
             return jsonify(error='maintenance_mode must be true or false'), 400
         if not device:
             return jsonify(error='No device is configured for kiosk maintenance mode.'), 404
+        enable_maintenance = payload['maintenance_mode'] and not device.kiosk_maintenance_mode
         device.kiosk_maintenance_mode = payload['maintenance_mode']
         db.session.add(device)
+        if enable_maintenance:
+            queue_valve_close(device, current_user.id)
         db.session.commit()
         state = 'enabled' if device.kiosk_maintenance_mode else 'disabled'
         return jsonify(
@@ -267,8 +285,12 @@ def set_kiosk_maintenance():
     if not device:
         flash('No device is configured for kiosk maintenance mode.', 'danger')
     else:
-        device.kiosk_maintenance_mode = request.form.get('maintenance_mode') == 'true'
+        maintenance_mode = request.form.get('maintenance_mode') == 'true'
+        enable_maintenance = maintenance_mode and not device.kiosk_maintenance_mode
+        device.kiosk_maintenance_mode = maintenance_mode
         db.session.add(device)
+        if enable_maintenance:
+            queue_valve_close(device, current_user.id)
         db.session.commit()
         state = 'enabled' if device.kiosk_maintenance_mode else 'disabled'
         flash(f'Kiosk maintenance mode {state}.', 'success')

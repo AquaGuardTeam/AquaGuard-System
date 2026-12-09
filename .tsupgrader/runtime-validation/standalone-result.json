@@ -1,8 +1,8 @@
 {
   "planHash": "8cea4e0669adfefb9ea2c3f9fa8b1917dd012702b2da4de4e02faf7811e5fda8",
   "phase": "standalone",
-  "recordedAtUtc": "2026-12-08T08:47:27.5658718Z",
-  "retryCount": 0,
+  "recordedAtUtc": "2026-12-08T12:50:48.7422578Z",
+  "retryCount": 3,
   "resetBaseline": false,
   "complete": true,
   "result": {
@@ -20,7 +20,7 @@
         "skippedReason": null,
         "exitCode": 0,
         "outputSample": "npm warn Unknown env config \u0022scripts-prepend-node-path\u0022. This will stop working in the next major version of npm. See \u0060npm help npmrc\u0060 for supported config options.\r\n\r\n\u003E build\r\n\u003E tsc --project src/frontend/tsconfig.json\r\n\r\n",
-        "durationMs": 2193
+        "durationMs": 1418
       },
       {
         "name": "frontend-typecheck",
@@ -32,7 +32,7 @@
         "skippedReason": null,
         "exitCode": 0,
         "outputSample": "npm warn Unknown env config \u0022scripts-prepend-node-path\u0022. This will stop working in the next major version of npm. See \u0060npm help npmrc\u0060 for supported config options.\r\n\r\n\u003E typecheck\r\n\u003E tsc --project src/frontend/tsconfig.json --noEmit\r\n\r\n",
-        "durationMs": 1910
+        "durationMs": 1460
       },
       {
         "name": "tests-pass",
@@ -43,8 +43,8 @@
         "skipped": false,
         "skippedReason": null,
         "exitCode": 0,
-        "outputSample": "npm warn Unknown env config \u0022scripts-prepend-node-path\u0022. This will stop working in the next major version of npm. See \u0060npm help npmrc\u0060 for supported config options.\r\n\r\n\u003E test\r\n\u003E python -m pytest -q\r\n\r\n..............................................                           [100%]\r\n46 passed in 10.36s\r\n",
-        "durationMs": 12081,
+        "outputSample": "npm warn Unknown env config \u0022scripts-prepend-node-path\u0022. This will stop working in the next major version of npm. See \u0060npm help npmrc\u0060 for supported config options.\r\n\r\n\u003E test\r\n\u003E python -m pytest -q\r\n\r\n.................................................                        [100%]\r\n49 passed in 9.94s\r\n",
+        "durationMs": 11015,
         "testResults": {
           "testFramework": "unknown",
           "runnerDetectedFrom": "none",
@@ -64,8 +64,8 @@
         "skipped": false,
         "skippedReason": null,
         "exitCode": null,
-        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\n\u003Chtml lang=\u0022en\u0022\u003E\n\u003Chead\u003E\n  \u003Cmeta charset=\u0022utf-8\u0022\u003E\n  \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1\u0022\u003E\n  \u003Cmeta name=\u0022csrf-token\u0022 content=\u0022IjBkOTQxNGFhMmU5NDQ1MDc5ZDE0MGU5YjAzYzJkMjRlMzg1ZGI0MGQi.axfEHw.us9jW6Iq4zjVIf4l_eL27O8X828\u0022\u003E\n  \u003Ctitle\u003ESign in | AquaGuard\u003C/title\u003E\n  \u003Clink href=\u0022https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css\u0022 rel=\u0022stylesheet\u0022\u003E\n  \u003Clink href=\u0022/static/css/app.css?v=16\u0022 rel=\u0022stylesheet\u0022\u003E\n  \n\u003C/head\u003E\n\u003Cbody\u003E\n  \u003Ca class=\u0022skip-link\u0022 href=\u0022#main-content\u0022\u003ESkip to content\u003C/a\u003E\n  \n\u003Cmain class=\u0022login-shell\u0022\u003E\n  \u003Csection class=\u0022login-panel\u0022\u003E\n    \u003Cdiv class=\u0022brand-lockup\u0022\u003E\n      \u003Cimg src=\u0022/static/images/aquaguard-mark.png\u0022 alt=\u0022AquaGuard\u0022\u003E\n      \u003Cdiv\u003E\u003Cstrong\u003EAquaGuard\u003C/strong\u003E\u003C/div\u003E\n    \u003C/div\u003E\n    \u003Cdiv class=\u0022login-copy\u0022\u003E\n      \u003Cp class=\u0022eyebrow\u0022\u003EStaff access\u003C/p\u003E\n      \u003Ch1\u003EWelcome back\u003C/h1\u003E\n    \u003C/div\u003E\n    \n      \n    \n    \u003Cform method=\u0022post\u0022 class=\u0022login-form\u0022\u003E\n      \u003Cinput type=\u0022hidden\u0022 name=\u0022csrf_token\u0022 value=\u0022IjBkOTQxNGFhMmU5NDQ1MDc5ZDE0MGU5YjAzYzJkMjRlMzg1ZGI0MGQi.axfEHw.us9jW6Iq4zjVIf4l_eL27O8X828\u0022\u003E\n      \u003Clabel for=\u0022username\u0022\u003EUsername\u003C/label\u003E\n      \u003Cdiv class=\u0022input-shell\u0022\u003E\u003Ci class=\u0022fa-regular fa-user\u0022\u003E\u003C/i\u003E\u003Cinput id=\u0022username\u0022 name=\u0022username\u0022 autocomplete=\u0022username\u0022 required\u003E\u003C/div\u003E\n      \u003Clabel for=\u0022password\u0022\u003EPassword\u003C/label\u003E\n      \u003Cdiv class=\u0022input-shell\u0022\u003E\u003Ci class=\u0022fa-solid fa-lock\u0022\u003E\u003C/i\u003E\u003Cinput id=\u0022password\u0022 name=\u0022password\u0022 type=\u0022password\u0022 autocomplete=\u0022current-password\u0022 required\u003E\u003C/div\u003E\n      \u003Cbutton class=\u0022btn-signin\u0022 type=\u0022submit\u0022\u003ESign in \u003Ci class=\u0022fa-solid fa-arrow-right\u0022\u003E\u003C/i\u003E\u003C/button\u003E\n    \u003C/form\u003E\n  \u003C/section\u003E\n  \u003Caside class=\u0022login-visual\u0022\u003E\n    \u003Cimg src=\u0022/static/images/aquaguard-symbol.png\u0022 alt=\u0022\u0022\u003E\n    \u003Cdiv\u003E\u003Cspan\u003ESaint Benedict Hall \u00B7 Fountain station\u003C/span\u003E\u003C/div\u003E\n  \u003C/aside\u003E\n\u003C/main\u003E\n\n  \n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/alerts.js\u0022\u003E\u003C/script\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/dispensing.js?v=2\u0022\u003E\u003C/script\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/navigation.js\u0022\u003E\u003C/script\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/dashboard.js?v=5\u0022\u003E\u003C/script\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/readings.js?v=3\u0022\u003E\u003C/script\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/maintenance.js?v=5\u0022\u003E\u003C/script\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/admin_users.js?v=2\u0022\u003E\u003C/script\u003E\n\u003C/body\u003E\n\u003C/html\u003E",
-        "durationMs": 80
+        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\n\u003Chtml lang=\u0022en\u0022\u003E\n\u003Chead\u003E\n  \u003Cmeta charset=\u0022utf-8\u0022\u003E\n  \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1\u0022\u003E\n  \u003Cmeta name=\u0022csrf-token\u0022 content=\u0022IjJmNTViMTRjZTJhNjkwMThhMzExY2ZhYzBlM2E2ZTY0OTRiM2Y0YTMi.axf9KA.jjQ-1s0febCrbEAQwNPl2QZAM2g\u0022\u003E\n  \u003Ctitle\u003ESign in | AquaGuard\u003C/title\u003E\n  \u003Clink rel=\u0022icon\u0022 type=\u0022image/png\u0022 href=\u0022/static/images/aquaguard-mark.png\u0022\u003E\n  \u003Clink rel=\u0022apple-touch-icon\u0022 href=\u0022/static/images/aquaguard-mark.png\u0022\u003E\n  \u003Clink href=\u0022https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css\u0022 rel=\u0022stylesheet\u0022\u003E\n  \u003Clink href=\u0022/static/css/app.css?v=23\u0022 rel=\u0022stylesheet\u0022\u003E\n  \n\u003C/head\u003E\n\u003Cbody\u003E\n  \n  \u003Ca class=\u0022skip-link\u0022 href=\u0022#main-content\u0022\u003ESkip to content\u003C/a\u003E\n  \n\u003Cmain class=\u0022login-shell\u0022\u003E\n  \u003Csection class=\u0022login-panel\u0022\u003E\n    \u003Cdiv class=\u0022brand-lockup\u0022\u003E\n      \u003Cimg src=\u0022/static/images/aquaguard-mark.png\u0022 alt=\u0022AquaGuard\u0022\u003E\n      \u003Cdiv\u003E\u003Cstrong\u003EAquaGuard\u003C/strong\u003E\u003C/div\u003E\n    \u003C/div\u003E\n    \u003Cdiv class=\u0022login-copy\u0022\u003E\n      \u003Cp class=\u0022eyebrow\u0022\u003EStaff access\u003C/p\u003E\n      \u003Ch1\u003EWelcome back\u003C/h1\u003E\n    \u003C/div\u003E\n    \n    \u003Cform method=\u0022post\u0022 class=\u0022login-form\u0022\u003E\n      \u003Cinput type=\u0022hidden\u0022 name=\u0022csrf_token\u0022 value=\u0022IjJmNTViMTRjZTJhNjkwMThhMzExY2ZhYzBlM2E2ZTY0OTRiM2Y0YTMi.axf9KA.jjQ-1s0febCrbEAQwNPl2QZAM2g\u0022\u003E\n      \u003Clabel for=\u0022username\u0022\u003EUsername\u003C/label\u003E\n      \u003Cdiv class=\u0022input-shell\u0022\u003E\u003Ci class=\u0022fa-regular fa-user\u0022\u003E\u003C/i\u003E\u003Cinput id=\u0022username\u0022 name=\u0022username\u0022 autocomplete=\u0022username\u0022 required\u003E\u003C/div\u003E\n      \u003Clabel for=\u0022password\u0022\u003EPassword\u003C/label\u003E\n      \u003Cdiv class=\u0022input-shell\u0022\u003E\u003Ci class=\u0022fa-solid fa-lock\u0022\u003E\u003C/i\u003E\u003Cinput id=\u0022password\u0022 name=\u0022password\u0022 type=\u0022password\u0022 autocomplete=\u0022current-password\u0022 required\u003E\u003C/div\u003E\n      \u003Cbutton class=\u0022btn-signin\u0022 type=\u0022submit\u0022\u003ESign in \u003Ci class=\u0022fa-solid fa-arrow-right\u0022\u003E\u003C/i\u003E\u003C/button\u003E\n    \u003C/form\u003E\n  \u003C/section\u003E\n  \u003Caside class=\u0022login-visual\u0022\u003E\n    \u003Cimg src=\u0022/static/images/aquaguard-symbol.png\u0022 alt=\u0022\u0022\u003E\n    \u003Cdiv\u003E\u003Cspan\u003ESaint Benedict Hall \u00B7 Fountain station\u003C/span\u003E\u003C/div\u003E\n  \u003C/aside\u003E\n\u003C/main\u003E\n\n  \u003Cdiv class=\u0022flash-layer\u0022 id=\u0022flash-layer\u0022 aria-live=\u0022polite\u0022 aria-relevant=\u0022additions removals\u0022\u003E\n    \n      \n    \n  \u003C/div\u003E\n  \n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/alerts.js\u0022\u003E\u003C/script\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/dispensing.js?v=2\u0022\u003E\u003C/script\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/navigation.js\u0022\u003E\u003C/script\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/flash.js?v=2\u0022\u003E\u003C/script\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/dashboard.js?v=6\u0022\u003E\u003C/script\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/readings.js?v=3\u0022\u003E\u003C/script\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/maintenance.js?v=5\u0022\u003E\u003C/script\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/static/js/admin_users.js?v=2\u0022\u003E\u003C/script\u003E\n\u003C/body\u003E\n\u003C/html\u003E",
+        "durationMs": 36
       }
     ],
     "executions": [
@@ -86,7 +86,7 @@
         "packageManagerExecutable": "D:\\Coding\\nodejs\\npm.cmd",
         "packageManagerVersion": "11.18.0",
         "cleanup": {
-          "RootProcessId": 16560,
+          "RootProcessId": 15316,
           "Completed": true,
           "ProcessesObserved": 7,
           "ProcessesTerminated": 1,
@@ -110,7 +110,7 @@
         "packageManagerExecutable": "D:\\Coding\\nodejs\\npm.cmd",
         "packageManagerVersion": "11.18.0",
         "cleanup": {
-          "RootProcessId": 19740,
+          "RootProcessId": 19060,
           "Completed": true,
           "ProcessesObserved": 7,
           "ProcessesTerminated": 1,
@@ -133,7 +133,7 @@
         "packageManagerExecutable": "D:\\Coding\\nodejs\\npm.cmd",
         "packageManagerVersion": "11.18.0",
         "cleanup": {
-          "RootProcessId": 3260,
+          "RootProcessId": 19412,
           "Completed": true,
           "ProcessesObserved": 7,
           "ProcessesTerminated": 1,
@@ -160,7 +160,7 @@
         "packageManagerExecutable": null,
         "packageManagerVersion": null,
         "cleanup": {
-          "RootProcessId": 16940,
+          "RootProcessId": 17420,
           "Completed": true,
           "ProcessesObserved": 2,
           "ProcessesTerminated": 2,

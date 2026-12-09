@@ -21,14 +21,20 @@ class DashboardController {
         this.drawTrendChart();
         this.updateThresholdBars(this.readInitialReading());
         void this.refresh();
+        void this.refreshValveStatus();
         this.refreshTimer = window.setInterval(() => {
             if (!document.hidden)
                 void this.refresh();
         }, 30000);
+        this.valveRefreshTimer = window.setInterval(() => {
+            if (!document.hidden)
+                void this.refreshValveStatus();
+        }, 2000);
     }
     // Remove page-scoped listeners and polling before PJAX replaces the dashboard.
     dispose() {
         window.clearInterval(this.refreshTimer);
+        window.clearInterval(this.valveRefreshTimer);
         window.removeEventListener('resize', this.handleResize);
     }
     // Fetch fresh telemetry and, on analytics, include the selected history settings.
@@ -110,8 +116,7 @@ class DashboardController {
         this.setText('[data-reading-value="turbidity_ntu"]', reading ? reading.turbidity_ntu.toFixed(2) : '—');
         this.setText('#last-updated', reading ? this.formatDateTime(reading.timestamp) : '—');
         this.updateThresholdBars(reading);
-        this.setText('[data-valve-state]', data.valve ? this.toTitleCase(data.valve.state) : 'Unknown');
-        this.setText('[data-valve-feedback]', data.valve ? (data.valve.feedback_available ? 'Feedback available' : 'No feedback') : 'No valve data');
+        this.updateValve(data.valve);
         this.setText('[data-active-filter]', data.active_filter?.filter_type ?? 'No active filter');
         this.setText('[data-filter-installed]', data.active_filter ? `Installed ${this.formatDate(data.active_filter.installed_at)}` : 'None installed');
         this.setText('[data-filter-service]', data.active_filter
@@ -150,6 +155,11 @@ class DashboardController {
                 badge?.remove();
             }
         });
+        const mobileAlertDot = document.querySelector('[data-mobile-alert-dot]');
+        if (mobileAlertDot) {
+            mobileAlertDot.hidden = data.alert_summary.unresolved <= 0;
+            mobileAlertDot.setAttribute('aria-label', `${data.alert_summary.unresolved} unresolved alerts`);
+        }
     }
     // Scale each reading against its display range while keeping the bar within 0–100%.
     updateThresholdBars(reading) {
@@ -312,13 +322,13 @@ class DashboardController {
     bindValveControl() {
         const dialog = document.querySelector('#valve-control-dialog');
         document.querySelector('[data-open-valve-control]')?.addEventListener('click', () => dialog?.showModal());
+        dialog?.querySelector('[data-valve-cancel]')?.addEventListener('click', () => dialog.close());
         dialog?.querySelectorAll('[data-valve-command]').forEach((button) => {
             button.addEventListener('click', () => void this.sendValveCommand(button.dataset.valveCommand ?? '', dialog));
         });
     }
     // Send only supported valve commands and disable both controls while the request runs.
     async sendValveCommand(command, dialog) {
-        const status = dialog.querySelector('#valve-control-status');
         const deviceId = Number(dialog.dataset.deviceId);
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
         if (!['open', 'close'].includes(command) || !deviceId || !csrfToken)
@@ -331,20 +341,116 @@ class DashboardController {
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
                 body: JSON.stringify({ command, device_id: deviceId }),
             });
-            if (!response.ok)
-                throw new Error(`Valve command failed (${response.status}).`);
-            if (status)
-                status.textContent = `${this.toTitleCase(command)} command sent.`;
-            window.setTimeout(() => dialog.close(), 700);
+            if (!response.ok) {
+                const failure = await response.json();
+                throw new Error(failure.error ?? `Valve command failed (${response.status}).`);
+            }
+            const result = await response.json();
+            this.updateValve({
+                state: 'command_issued',
+                command: result.command,
+                requested_at: result.requested_at,
+                status: 'queued',
+                feedback_available: result.feedback_available,
+            });
+            dialog.close();
+            document.dispatchEvent(new CustomEvent('aquaguard:flash', {
+                detail: { message: `Valve ${command} command queued for the kiosk.`, category: 'success' },
+            }));
             void this.refresh();
         }
         catch (error) {
-            if (status)
-                status.textContent = 'Command could not be sent. Check the device connection.';
             console.error('Unable to send valve command.', error);
+            document.dispatchEvent(new CustomEvent('aquaguard:flash', {
+                detail: {
+                    message: error instanceof Error ? error.message : 'Valve command could not be sent.',
+                    category: 'danger',
+                },
+            }));
         }
         finally {
             buttons.forEach((button) => { button.disabled = false; });
+        }
+    }
+    updateValve(valve) {
+        const command = valve?.command;
+        const stateCommand = valve?.status === 'auto_closed' ? 'close' : command;
+        const label = command
+            ? this.toTitleCase(stateCommand ?? command)
+            : 'Unknown';
+        const badge = document.querySelector('[data-valve-state-badge]');
+        if (badge) {
+            badge.textContent = label;
+            badge.classList.remove('open', 'closed', 'unknown');
+            badge.classList.add(stateCommand === 'open' || stateCommand === 'close' ? stateCommand : 'unknown');
+        }
+        this.setText('[data-valve-state]', label);
+        this.setText('[data-valve-command-text]', valve ? this.valveStatusText(valve) : 'No valve command recorded');
+        const time = document.querySelector('[data-valve-command-time]');
+        const separator = document.querySelector('[data-valve-time-separator]');
+        if (time) {
+            time.hidden = !valve;
+            if (valve) {
+                time.dateTime = valve.requested_at;
+                time.textContent = this.formatDateTime(valve.requested_at);
+            }
+            else {
+                time.removeAttribute('datetime');
+                time.textContent = '';
+            }
+        }
+        if (separator)
+            separator.hidden = !valve;
+        const feedback = valve?.feedback_available
+            ? 'Physical position feedback available'
+            : 'No physical position sensor';
+        this.setText('[data-valve-feedback]', feedback);
+        const dialogBadge = document.querySelector('[data-dialog-valve-state]');
+        if (dialogBadge) {
+            dialogBadge.textContent = label;
+            dialogBadge.classList.remove('open', 'closed', 'unknown');
+            dialogBadge.classList.add(stateCommand === 'open' || stateCommand === 'close' ? stateCommand : 'unknown');
+        }
+        this.setText('[data-dialog-valve-time]', valve
+            ? `Last command · ${this.formatDateTime(valve.requested_at)}`
+            : 'No valve command recorded');
+        this.setText('[data-dialog-valve-command-status]', valve ? this.valveStatusText(valve) : 'No command has been sent');
+        this.setText('[data-dialog-valve-feedback]', valve?.feedback_available
+            ? 'Physical position feedback available'
+            : 'No hardware position feedback');
+    }
+    async refreshValveStatus() {
+        try {
+            const response = await fetch('/api/control/status', { cache: 'no-store' });
+            if (!response.ok)
+                throw new Error(`Valve status request failed (${response.status}).`);
+            const status = await response.json();
+            if (!status.command || !status.requested_at) {
+                this.updateValve(null);
+                return;
+            }
+            this.updateValve({
+                state: status.state ?? status.status ?? 'unknown',
+                command: status.command,
+                requested_at: status.requested_at,
+                status: status.status ?? 'unknown',
+                feedback_available: status.feedback_available ?? false,
+            });
+        }
+        catch (error) {
+            console.warn('Valve command status is unavailable.', error);
+        }
+    }
+    valveStatusText(valve) {
+        const command = this.toTitleCase(valve.command);
+        switch (valve.status) {
+            case 'queued': return `${command} command pending delivery`;
+            case 'applied': return `${command} command applied by kiosk`;
+            case 'rejected': return `${command} command rejected by kiosk`;
+            case 'expired': return `${command} command expired before delivery`;
+            case 'superseded': return `${command} command replaced by a newer command`;
+            case 'auto_closed': return 'Valve closed by the ESP32 safety limit';
+            default: return `${command} command recorded`;
         }
     }
     // Estimated volume stays uncalibrated until a pump flow rate has been configured.
@@ -585,7 +691,7 @@ class DashboardController {
         const chartHeight = Math.max(height - top - bottom, 1);
         this.chartPlot = { left, right, top, bottom };
         const tdsMaximum = Math.max(55, this.getMaximum(rows, 'tds_ppm'));
-        const turbidityMaximum = Math.max(5.5, this.getMaximum(rows, 'turbidity_ntu'));
+        const turbidityMaximum = Math.max(12, this.getMaximum(rows, 'turbidity_ntu'));
         context.font = '10px "Segoe UI", Arial, sans-serif';
         context.fillStyle = '#718394';
         context.textBaseline = 'middle';
@@ -619,16 +725,17 @@ class DashboardController {
             context.font = '9px "Segoe UI", Arial, sans-serif';
             context.textAlign = 'left';
             context.textBaseline = 'bottom';
-            context.fillText(label, left + 4, y - 2);
+            if (window.innerWidth >= 640)
+                context.fillText(label, left + 4, y - 2);
             context.restore();
         };
         drawThreshold(50, tdsMaximum, '#94651b', 'TDS warning 50 ppm');
         drawThreshold(5, turbidityMaximum, '#397c70', 'Turbidity warning 5 NTU');
-        const tickIndexes = new Set([0, rows.length - 1]);
-        const tickStep = Math.max(1, Math.ceil((rows.length - 1) / 5));
-        for (let index = tickStep; index < rows.length - 1; index += tickStep) {
-            tickIndexes.add(index);
-        }
+        const maximumTicks = window.innerWidth < 640 ? 4 : 6;
+        const tickCount = Math.min(maximumTicks, rows.length);
+        const tickIndexes = new Set();
+        for (let tick = 0; tick < tickCount; tick += 1)
+            tickIndexes.add(Math.round(tick * (rows.length - 1) / Math.max(tickCount - 1, 1)));
         context.textBaseline = 'alphabetic';
         [...tickIndexes].sort((a, b) => a - b).forEach((index) => {
             const x = left + index / Math.max(1, rows.length - 1) * chartWidth;

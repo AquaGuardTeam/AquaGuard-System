@@ -1,0 +1,18 @@
+<header class="mobile-app-header">
+  <a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}">
+    <img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt="">
+    <div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div>
+  </a>
+  <button class="mobile-menu-button" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="mobile-navigation" data-nav-open>
+    <i class="fa-solid fa-bars" aria-hidden="true"></i>
+    <span class="mobile-alert-dot" data-mobile-alert-dot {% if not unresolved_alert_count %}hidden{% endif %} aria-label="{{ unresolved_alert_count }} unresolved alerts"></span>
+  </button>
+</header>
+<aside class="sidebar desktop-sidebar" aria-label="Primary navigation">
+  <a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}">
+    <img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt="AquaGuard">
+    <div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div>
+  </a>
+  {% include '_app_navigation_links.html' %}
+  {% include '_app_navigation_user.html' %}
+</aside>

@@ -2,8 +2,63 @@
 class PageNavigator {
     constructor() {
         this.navigationId = 0;
+        this.boundBackdrops = new WeakSet();
+        this.bindDrawer();
+        this.bindBackdropListeners(document.querySelector('[data-nav-backdrop]'));
         document.addEventListener('click', (event) => this.handleClick(event));
         window.addEventListener('popstate', () => void this.navigate(window.location.href, false));
+    }
+    bindBackdropListeners(backdrop) {
+        if (!backdrop || this.boundBackdrops.has(backdrop))
+            return;
+        const closeOnScrollAttempt = () => {
+            if (document.body.classList.contains('nav-drawer-open'))
+                this.setDrawerOpen(false);
+        };
+        backdrop.addEventListener('wheel', closeOnScrollAttempt, { passive: true });
+        backdrop.addEventListener('touchmove', closeOnScrollAttempt, { passive: true });
+        this.boundBackdrops.add(backdrop);
+    }
+    bindDrawer() {
+        document.addEventListener('click', (event) => {
+            if (!(event.target instanceof Element))
+                return;
+            if (event.target.closest('[data-nav-open]')) {
+                this.setDrawerOpen(true);
+                return;
+            }
+            if (event.target.closest('[data-nav-close], [data-nav-backdrop]')) {
+                this.setDrawerOpen(false);
+                return;
+            }
+            if (event.target.closest('.sidebar nav a'))
+                this.setDrawerOpen(false, false);
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && document.body.classList.contains('nav-drawer-open'))
+                this.setDrawerOpen(false);
+        });
+        window.addEventListener('resize', () => {
+            if (window.innerWidth >= 768)
+                this.setDrawerOpen(false, false);
+        });
+    }
+    setDrawerOpen(open, restoreFocus = true) {
+        const trigger = document.querySelector('[data-nav-open]');
+        const drawer = document.querySelector('.mobile-nav-drawer');
+        if (!trigger || !drawer)
+            return;
+        trigger.setAttribute('aria-expanded', String(open));
+        const backdrop = document.querySelector('[data-nav-backdrop]');
+        this.bindBackdropListeners(backdrop);
+        if (backdrop)
+            backdrop.hidden = !open;
+        document.documentElement.classList.toggle('nav-drawer-open', open);
+        document.body.classList.toggle('nav-drawer-open', open);
+        if (open)
+            drawer.querySelector('[data-nav-close]')?.focus();
+        else if (restoreFocus && window.innerWidth < 768)
+            trigger.focus();
     }
     handleClick(event) {
         // Let modified clicks, downloads, and links outside the app use normal browser behavior.
@@ -53,6 +108,18 @@ class PageNavigator {
                 addedStyles.forEach((style) => style.remove());
                 return;
             }
+            this.updateFlashLayer(nextDocument);
+            const currentDrawer = document.querySelector('.mobile-nav-drawer');
+            const nextDrawer = nextDocument.querySelector('.mobile-nav-drawer');
+            if (currentDrawer && nextDrawer)
+                currentDrawer.replaceWith(nextDrawer);
+            const currentBackdrop = document.querySelector('[data-nav-backdrop]');
+            const nextBackdrop = nextDocument.querySelector('[data-nav-backdrop]');
+            if (currentBackdrop && nextBackdrop) {
+                currentBackdrop.replaceWith(nextBackdrop);
+                this.bindBackdropListeners(nextBackdrop);
+            }
+            this.updatePageDialogs(nextDocument);
             currentShell.replaceWith(nextShell);
             document.title = nextDocument.title;
             document.documentElement.lang = nextDocument.documentElement.lang;
@@ -70,6 +137,18 @@ class PageNavigator {
             console.error('Unable to navigate without reloading the page.', error);
             window.location.assign(url);
         }
+    }
+    updateFlashLayer(nextDocument) {
+        const currentLayer = document.querySelector('#flash-layer');
+        const nextLayer = nextDocument.querySelector('#flash-layer');
+        if (currentLayer && nextLayer)
+            currentLayer.replaceChildren(...Array.from(nextLayer.childNodes, (node) => node.cloneNode(true)));
+    }
+    updatePageDialogs(nextDocument) {
+        document.querySelectorAll('body > dialog').forEach((dialog) => dialog.remove());
+        nextDocument.querySelectorAll('body > dialog').forEach((dialog) => {
+            document.body.append(document.importNode(dialog, true));
+        });
     }
     // Stage new page styles first, then remove only styles the destination no longer needs.
     async updatePageStyles(nextDocument) {

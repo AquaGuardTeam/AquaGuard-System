@@ -39,6 +39,167 @@ def test_dashboard_refresh_returns_data_without_reloading_page():
     assert data['alerts'] == []
 
 
+def test_valve_command_returns_commanded_state_and_refreshable_timestamp():
+    from aquaguard.models import Device
+    from werkzeug.security import generate_password_hash
+
+    app = create_app(DashboardTestConfig)
+    with app.app_context():
+        account = AccountManagementService(db.session, User).create_account(
+            'valve-command-test', 'long-enough-password', 'admin',
+        )
+        account_id = account.id
+        device = Device(
+            name='Fountain Station',
+            location='Test Hall',
+            api_token_hash=generate_password_hash('device-test-token'),
+        )
+        db.session.add(device)
+        db.session.commit()
+        device_id = device.id
+
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session['_user_id'] = str(account_id)
+        session['_fresh'] = True
+    page = client.get('/')
+    csrf_token = re.search(rb'<meta name="csrf-token" content="([^"]+)"', page.data)
+    assert csrf_token
+
+    command = client.post(
+        '/api/control/valve',
+        json={'command': 'open', 'device_id': device_id},
+        headers={'X-CSRFToken': csrf_token.group(1).decode()},
+    )
+
+    assert command.status_code == 200
+    payload = command.get_json()
+    assert payload['command'] == 'open'
+    assert payload['reported_state'] == 'queued'
+    assert payload['feedback_available'] is False
+    assert payload['requested_at']
+
+    device_headers = {'Authorization': 'Bearer device-test-token'}
+    assert client.get(
+        '/api/device/valve-command',
+        headers={'Authorization': 'Bearer wrong-token'},
+    ).status_code == 401
+    delivery = client.get('/api/device/valve-command', headers=device_headers)
+    assert delivery.status_code == 200
+    assert delivery.get_json()['id'] == payload['id']
+    assert delivery.get_json()['command'] == 'open'
+
+    acknowledged = client.post(
+        f"/api/device/valve-command/{payload['id']}/acknowledge",
+        headers=device_headers,
+        json={'result': 'applied'},
+    )
+    assert acknowledged.status_code == 200
+    assert acknowledged.get_json()['reported_state'] == 'applied'
+    closed = client.post(
+        f"/api/device/valve-command/{payload['id']}/acknowledge",
+        headers=device_headers,
+        json={'result': 'auto_closed'},
+    )
+    assert closed.status_code == 200
+    assert closed.get_json()['reported_state'] == 'auto_closed'
+    valve = client.get('/api/dashboard').get_json()['valve']
+    assert valve['command'] == 'open'
+    assert valve['requested_at'] == payload['requested_at']
+    assert valve['feedback_available'] is False
+    assert valve['status'] == 'auto_closed'
+    assert client.get('/api/control/status').get_json()['status'] == 'auto_closed'
+
+
+def test_valve_command_queue_supersedes_old_requests_and_expires_offline_commands():
+    from datetime import datetime, timedelta, timezone
+    from aquaguard.models import Device, ValveEvent
+    from werkzeug.security import generate_password_hash
+
+    app = create_app(DashboardTestConfig)
+    with app.app_context():
+        account = AccountManagementService(db.session, User).create_account(
+            'valve-queue-test', 'long-enough-password', 'admin',
+        )
+        account_id = account.id
+        device = Device(
+            name='Fountain Station',
+            location='Test Hall',
+            api_token_hash=generate_password_hash('queue-device-token'),
+        )
+        db.session.add(device)
+        db.session.commit()
+        device_id = device.id
+
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session['_user_id'] = str(account_id)
+        session['_fresh'] = True
+    page = client.get('/')
+    csrf_token = re.search(rb'<meta name="csrf-token" content="([^"]+)"', page.data)
+    assert csrf_token
+    headers = {'X-CSRFToken': csrf_token.group(1).decode()}
+
+    with app.app_context():
+        device = Device.query.get(device_id)
+        device.kiosk_maintenance_mode = True
+        db.session.add(device)
+        db.session.commit()
+    blocked_open = client.post('/api/control/valve', json={
+        'command': 'open', 'device_id': device_id,
+    }, headers=headers)
+    assert blocked_open.status_code == 409
+
+    with app.app_context():
+        device = Device.query.get(device_id)
+        device.kiosk_maintenance_mode = False
+        db.session.add(device)
+        db.session.commit()
+
+    first = client.post('/api/control/valve', json={
+        'command': 'open', 'device_id': device_id,
+    }, headers=headers).get_json()
+    latest = client.post('/api/control/valve', json={
+        'command': 'close', 'device_id': device_id,
+    }, headers=headers).get_json()
+    with app.app_context():
+        assert ValveEvent.query.filter_by(id=first['id']).one().reported_state == 'superseded'
+
+    device_headers = {'Authorization': 'Bearer queue-device-token'}
+    delivered = client.get('/api/device/valve-command', headers=device_headers).get_json()
+    assert delivered['id'] == latest['id']
+    assert delivered['command'] == 'close'
+    assert client.post(
+        f"/api/device/valve-command/{latest['id']}/acknowledge",
+        headers=device_headers,
+        json={'result': 'applied'},
+    ).status_code == 200
+
+    with app.app_context():
+        old_open_event = ValveEvent.query.filter_by(id=first['id']).one()
+        old_open_event.requested_at = datetime.now(timezone.utc) - timedelta(seconds=30)
+        db.session.add(old_open_event)
+        close_event = ValveEvent.query.filter_by(id=latest['id']).one()
+        close_event.requested_at = datetime.now(timezone.utc) - timedelta(seconds=20)
+        db.session.add(close_event)
+        db.session.commit()
+        stale = ValveEvent(
+            device_id=device_id,
+            command='open',
+            requested_at=datetime.now(timezone.utc) - timedelta(seconds=11),
+            reported_state='queued',
+            feedback_available=False,
+        )
+        db.session.add(stale)
+        db.session.commit()
+        stale_id = stale.id
+
+    assert client.get('/api/control/status').get_json()['status'] == 'expired'
+    assert client.get('/api/device/valve-command', headers=device_headers).get_json()['command'] is None
+    with app.app_context():
+        assert ValveEvent.query.filter_by(id=stale_id).one().reported_state == 'expired'
+
+
 # Exercise the device payload through the real API-to-dashboard data path.
 def test_esp32_reading_payload_flows_through_to_dashboard():
     from datetime import datetime, timedelta, timezone
@@ -431,6 +592,13 @@ def test_dispensing_analytics_kiosk_state_and_exports():
     assert toggle.status_code == 302
     assert toggle.location.endswith('/maintenance')
     assert client.get('/api/device/kiosk-state', headers=device_headers).get_json()['maintenance_mode'] is True
+    safety_close = client.get('/api/device/valve-command', headers=device_headers).get_json()
+    assert safety_close['command'] == 'close'
+    assert client.post(
+        f"/api/device/valve-command/{safety_close['id']}/acknowledge",
+        headers=device_headers,
+        json={'result': 'applied'},
+    ).status_code == 200
     async_toggle = client.post(
         '/kiosk/maintenance',
         json={'maintenance_mode': False},
@@ -563,6 +731,10 @@ def test_alerts_can_be_acknowledged_and_resolved_with_corrective_notes():
         assert saved.status == 'acknowledged'
         assert saved.acknowledged_by == admin_id
         assert saved.resolution_notes == 'Closed valve and inspected filter.'
+
+    alert_page_after_update = client.get('/alerts')
+    assert b'id="flash-layer"' in alert_page_after_update.data
+    assert b'Alert updated.' in alert_page_after_update.data
 
     resolved = client.post(
         f'/alerts/{alert_id}/update',

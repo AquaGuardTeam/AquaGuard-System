@@ -1,29 +1,10 @@
 {% extends 'base.html' %}
 {% block title %}Overview | AquaGuard{% endblock %}
-{% block styles %}<link data-page-style href="{{ url_for('static', filename='css/dashboard.css') }}?v=11" rel="stylesheet">{% endblock %}
+{% block styles %}<link data-page-style href="{{ url_for('static', filename='css/dashboard.css') }}?v=12" rel="stylesheet">{% endblock %}
+{% block mobile_navigation %}{% include '_mobile_navigation_drawer.html' %}{% endblock %}
 {% block body %}
 <div class="app-shell dashboard-shell" data-refresh-url="{{ url_for('api.dashboard_data') }}" data-device-id="{{ device.id if device else '' }}">
-  <header class="mobile-app-header"><a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt=""><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a><a class="mobile-header-logout" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i><span>Log out</span></a></header>
-  <aside class="sidebar">
-    <a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}">
-      <img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt="AquaGuard">
-      <div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div>
-    </a>
-    <nav aria-label="Main navigation">
-      <a class="active" href="{{ url_for('web.dashboard') }}" aria-current="page"><i class="fa-solid fa-chart-line"></i><span>Overview</span></a>
-      <a href="{{ url_for('web.analytics_page') }}"><i class="fa-solid fa-chart-column"></i><span>Analytics</span></a>
-      <a href="{{ url_for('web.readings_page') }}"><i class="fa-solid fa-droplet"></i><span>Readings</span></a>
-      {% if current_user.role in ('super_admin', 'admin') %}<a href="{{ url_for('web.dispensing_page') }}"><i class="fa-solid fa-glass-water"></i><span>Dispensing</span></a>{% endif %}
-      {% if current_user.is_administrator %}<a href="{{ url_for('web.maintenance_page') }}"><i class="fa-solid fa-screwdriver-wrench"></i><span>Maintenance</span></a>{% endif %}
-      <a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span>{% if unresolved_alert_count %}<span class="nav-alert-count" aria-label="{{ unresolved_alert_count }} unresolved alerts">{{ unresolved_alert_count }}</span>{% endif %}</a>
-      {% if current_user.is_super_admin %}<a href="{{ url_for('web.manage_users') }}"><i class="fa-solid fa-user-shield"></i><span>Accounts</span></a>{% endif %}
-    </nav>
-    <a class="sidebar-user" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}">
-      <span class="avatar">{{ current_user.username[0]|upper }}</span>
-      <span><strong>{{ current_user.username }}</strong><small>{{ current_user.role|replace('_', ' ')|title }}</small></span>
-      <i class="fa-solid fa-arrow-right-from-bracket"></i>
-    </a>
-  </aside>
+  {% include '_app_navigation.html' %}
 
   <main class="workspace" id="main-content">
     <header class="topbar">
@@ -54,11 +35,14 @@
 
     <section class="section-heading equipment-heading"><div><h2>Equipment</h2></div></section>
     <section class="operational-grid">
-      <article class="operation-card">
-        <div class="operation-label"><i class="fa-solid fa-droplet"></i><span>Valve state</span></div>
-        <strong data-valve-state>{% if valve_event %}{{ valve_event.reported_state|replace('_', ' ')|title }}{% else %}Unknown{% endif %}</strong>
-        <small data-valve-feedback>{% if valve_event %}{{ 'Feedback available' if valve_event.feedback_available else 'No feedback' }}{% else %}No valve data{% endif %}</small>
-        {% if current_user.role in ('super_admin', 'admin') %}<button class="operation-action dashboard-secondary-button" type="button" data-open-valve-control>Control valve</button>{% endif %}
+      <article class="operation-card valve-operation-card">
+        <div class="operation-card-heading">
+          <div class="operation-label"><i class="fa-solid fa-droplet"></i><span>Valve state</span></div>
+          {% if current_user.role in ('super_admin', 'admin') %}<button class="operation-action dashboard-secondary-button" type="button" data-open-valve-control>Control valve</button>{% endif %}
+        </div>
+        <div class="valve-state-value"><strong data-valve-state>{{ 'Closed' if valve_event and valve_event.reported_state == 'auto_closed' else valve_event.command|title if valve_event else 'Unknown' }}</strong><span class="valve-state-badge {{ 'closed' if valve_event and (valve_event.command == 'close' or valve_event.reported_state == 'auto_closed') else 'open' if valve_event and valve_event.command == 'open' else 'unknown' }}" data-valve-state-badge>{{ 'Closed' if valve_event and valve_event.reported_state == 'auto_closed' else valve_event.command|title if valve_event else 'Unknown' }}</span></div>
+        <small><span data-valve-command-text>{% if valve_event %}{% if valve_event.reported_state == 'auto_closed' %}Valve closed by the ESP32 safety limit{% else %}{{ valve_event.command|title }} command {% if valve_event.reported_state == 'queued' %}pending delivery{% elif valve_event.reported_state == 'applied' %}applied by kiosk{% elif valve_event.reported_state == 'rejected' %}rejected by kiosk{% elif valve_event.reported_state == 'expired' %}expired before delivery{% elif valve_event.reported_state == 'superseded' %}replaced by a newer command{% else %}recorded{% endif %}{% endif %}{% else %}No valve command recorded{% endif %}</span><span data-valve-time-separator{% if not valve_event %} hidden{% endif %}> · </span><time data-valve-command-time{% if valve_event %} datetime="{{ valve_event.requested_at.isoformat() }}"{% else %} hidden{% endif %}>{% if valve_event %}{{ valve_event.requested_at.strftime('%d %b %Y · %H:%M') }}{% endif %}</time></small>
+        <small data-valve-feedback>{{ 'Physical position feedback available' if valve_event and valve_event.feedback_available else 'No physical position sensor' }}</small>
       </article>
       <article class="operation-card">
         <div class="operation-label"><i class="fa-solid fa-filter-circle-dollar"></i><span>Active filter</span></div>
@@ -85,10 +69,20 @@
 
   </main>
 </div>
-<dialog class="operation-dialog" id="valve-control-dialog" aria-labelledby="valve-control-title" data-device-id="{{ device.id if device else '' }}">
+<dialog class="operation-dialog valve-control-dialog" id="valve-control-dialog" aria-labelledby="valve-control-title" data-device-id="{{ device.id if device else '' }}">
   <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close valve controls"><i class="fa-solid fa-xmark"></i></button></form>
-  <header><span class="eyebrow">Confirm valve command</span><h2 id="valve-control-title">Control fountain valve</h2><p>Opening starts water flow. Verify the station is attended before confirming.</p></header>
-  <p class="valve-control-status" id="valve-control-status" aria-live="polite"></p>
-  <div class="valve-control-actions"><button type="button" data-valve-command="close" class="valve-close-action">Close valve</button><button type="button" data-valve-command="open" class="valve-open-action">Open valve</button></div>
+  <header><span class="card-kicker">Equipment control</span><h2 id="valve-control-title">Control fountain valve</h2><p>Send an open or close command to the fountain solenoid valve.</p></header>
+  <section class="valve-control-callout" aria-label="Current valve status and safety reminder">
+    <div class="valve-control-current"><span class="valve-state-badge {{ 'closed' if valve_event and (valve_event.command == 'close' or valve_event.reported_state == 'auto_closed') else 'open' if valve_event and valve_event.command == 'open' else 'unknown' }}" data-dialog-valve-state>{{ 'Closed' if valve_event and valve_event.reported_state == 'auto_closed' else valve_event.command|title if valve_event else 'Unknown' }}</span><strong>Current commanded state</strong></div>
+    <small data-dialog-valve-command-status>{% if valve_event and valve_event.reported_state == 'auto_closed' %}Valve closed by the ESP32 safety limit{% elif valve_event %}{{ valve_event.command|title }} command {% if valve_event.reported_state == 'queued' %}pending delivery{% elif valve_event.reported_state == 'applied' %}applied by kiosk{% elif valve_event.reported_state == 'rejected' %}rejected by kiosk{% elif valve_event.reported_state == 'expired' %}expired before delivery{% elif valve_event.reported_state == 'superseded' %}replaced by a newer command{% else %}recorded{% endif %}{% else %}No command has been sent{% endif %}</small>
+    <small data-dialog-valve-time>{% if valve_event %}Last command · {{ valve_event.requested_at.strftime('%d %b %Y · %H:%M') }}{% else %}No valve command recorded{% endif %}</small>
+    <small data-dialog-valve-feedback>{{ 'Physical position feedback available' if valve_event and valve_event.feedback_available else 'No hardware position feedback' }}</small>
+    <p><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>Opening starts water flow and the ESP32 closes remote-open commands after 10 seconds. Verify the station is attended before confirming. Critical water-quality alerts automatically issue a close command.</span></p>
+  </section>
+  <div class="valve-control-actions">
+    <button type="button" class="valve-cancel-action" data-valve-cancel>Cancel</button>
+    <button type="button" data-valve-command="close" class="valve-close-action"><i class="fa-solid fa-hand" aria-hidden="true"></i>Close valve</button>
+    <button type="button" data-valve-command="open" class="valve-open-action"><i class="fa-solid fa-droplet" aria-hidden="true"></i>Open valve</button>
+  </div>
 </dialog>
 {% endblock %}

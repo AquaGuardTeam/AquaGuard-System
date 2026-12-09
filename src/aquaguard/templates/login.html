@@ -11,9 +11,6 @@
       <p class="eyebrow">Staff access</p>
       <h1>Welcome back</h1>
     </div>
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for category, message in messages %}<div class="flash-message {{ category }}"><i class="fa-solid {{ 'fa-circle-check' if category == 'success' else 'fa-circle-exclamation' }}"></i>{{ message }}</div>{% endfor %}
-    {% endwith %}
     {# Credentials stay on the login shell; role routing follows validation. #}
     <form method="post" class="login-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -1,22 +1,16 @@
 {% extends 'base.html' %}
 {% block title %}Accounts | AquaGuard{% endblock %}
 {% block styles %}<link data-page-style href="{{ url_for('static', filename='css/admin_users.css') }}?v=10" rel="stylesheet">{% endblock %}
+{% block mobile_navigation %}{% include '_mobile_navigation_drawer.html' %}{% endblock %}
 {% block body %}
 <div class="app-shell accounts-page">
-  <header class="mobile-app-header"><a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt=""><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a><a class="mobile-header-logout" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i><span>Log out</span></a></header>
-  <aside class="sidebar">
-    <a class="brand-lockup compact" href="{{ url_for('web.dashboard') }}"><img src="{{ url_for('static', filename='images/aquaguard-mark.png') }}" alt="AquaGuard"><div><strong>AquaGuard</strong><span>Saint Benedict Hall</span></div></a>
-    <nav aria-label="Main navigation"><a href="{{ url_for('web.dashboard') }}"><i class="fa-solid fa-chart-line"></i><span>Overview</span></a><a href="{{ url_for('web.analytics_page') }}"><i class="fa-solid fa-chart-column"></i><span>Analytics</span></a><a href="{{ url_for('web.readings_page') }}"><i class="fa-solid fa-droplet"></i><span>Readings</span></a><a href="{{ url_for('web.dispensing_page') }}"><i class="fa-solid fa-glass-water"></i><span>Dispensing</span></a><a href="{{ url_for('web.maintenance_page') }}"><i class="fa-solid fa-screwdriver-wrench"></i><span>Maintenance</span></a><a href="{{ url_for('web.alerts_page') }}"><i class="fa-solid fa-bell"></i><span>Alerts</span>{% if unresolved_alert_count %}<span class="nav-alert-count" aria-label="{{ unresolved_alert_count }} unresolved alerts">{{ unresolved_alert_count }}</span>{% endif %}</a><a class="active" aria-current="page" href="{{ url_for('web.manage_users') }}"><i class="fa-solid fa-user-shield"></i><span>Accounts</span></a></nav>
-    <a class="sidebar-user" href="{{ url_for('web.logout') }}" aria-label="Sign out {{ current_user.username }}"><span class="avatar">{{ current_user.username[0]|upper }}</span><span><strong>{{ current_user.username }}</strong><small>{{ current_user.role|replace('_', ' ')|title }}</small></span><i class="fa-solid fa-arrow-right-from-bracket"></i></a>
-  </aside>
+  {% include '_app_navigation.html' %}
 
   <main class="workspace" id="main-content">
     <header class="accounts-header">
       <div><p class="eyebrow">Manage staff accounts and access</p><h1>Accounts</h1><p>Manage administrator and maintenance staff access.</p></div>
-      <div class="accounts-header-actions"><span class="live-status {{ global_device_status }}"><i></i>Device {{ global_device_status|title }}</span><span class="kiosk-state-badge {{ 'maintenance' if kiosk_maintenance_mode else 'active' }}" data-kiosk-state>Kiosk: {{ 'Maintenance Mode' if kiosk_maintenance_mode else 'Active' }}</span><button class="accounts-header-action" type="button" data-open-create><i class="fa-solid fa-user-plus"></i>Add account</button></div>
+      <div class="accounts-header-actions"><div class="page-status-pills"><span class="live-status {{ global_device_status }}"><i></i>Device {{ global_device_status|title }}</span><span class="kiosk-state-badge {{ 'maintenance' if kiosk_maintenance_mode else 'active' }}" data-kiosk-state>Kiosk: {{ 'Maintenance Mode' if kiosk_maintenance_mode else 'Active' }}</span></div><div class="accounts-header-buttons"><button class="accounts-header-action" type="button" data-open-create><i class="fa-solid fa-user-plus"></i>Add account</button></div></div>
     </header>
-
-    {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="flash-message {{ category }}"><i class="fa-solid {{ 'fa-circle-check' if category == 'success' else 'fa-circle-exclamation' }}"></i>{{ message }}</div>{% endfor %}{% endwith %}
 
     {# Account cards show role and status totals for quick access checks. #}
     <section class="account-overview" aria-label="Account summary">

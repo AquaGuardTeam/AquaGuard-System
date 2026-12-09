@@ -1,0 +1,4 @@
+<footer class="sidebar-footer">
+  <div class="sidebar-user-info"><span class="avatar">{{ current_user.username[0]|upper }}</span><span><strong>{{ current_user.username }}</strong><small>{{ current_user.role|replace('_', ' ')|title }}</small></span></div>
+  <a class="sidebar-logout-button" href="{{ url_for('web.logout') }}"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i><span>Log out</span></a>
+</footer>

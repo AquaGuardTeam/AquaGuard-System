@@ -14,6 +14,7 @@ def test_compiled_frontend_assets_are_served():
         '/static/js/maintenance.js',
         '/static/js/admin_users.js',
         '/static/js/navigation.js',
+        '/static/js/flash.js',
     ):
         response = client.get(asset)
         assert response.status_code == 200, asset
@@ -222,6 +223,8 @@ def test_maintenance_page_shows_work_log_and_filter_state():
 
     assert response.status_code == 200
     assert b'/static/css/maintenance.css?v=21' in response.data
+    assert b'id="flash-layer"' in response.data
+    assert b'data-flash-message' not in response.data
     assert b'Active filters' in response.data
     assert b'Record service' in response.data
     assert b'id="service-dialog"' in response.data
@@ -308,6 +311,7 @@ def test_maintenance_filter_registration_preserves_errors_and_redirects_after_sa
     response = client.get(response.headers['Location'])
     assert response.status_code == 200
     assert b'Filter registration saved.' in response.data
+    assert b'data-flash-message' in response.data
     with app.app_context():
         assert len(Filter.query.all()) == 1
 
